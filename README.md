@@ -206,5 +206,6 @@ stay on the Mac.
 ## Dependency updates
 
 [Dependabot](.github/dependabot.yml) checks npm packages and GitHub Actions
-for version updates weekly. GitHub's Dependabot alerts and security-fix pull
-requests are enabled separately and don't wait for the weekly check.
+weekly and considers new versions only after a three-day cooldown from release.
+Security alerts and security-fix pull requests don't wait for the weekly check
+or the cooldown.
