@@ -188,3 +188,9 @@ stay on the Mac.
 - The volume picker includes the startup disk and browsable mounts under
   `/Volumes`. Usage compares available blocks with total capacity, reflecting
   shared APFS free space. Finder may also count purgeable space as available.
+
+## Dependency updates
+
+[Dependabot](.github/dependabot.yml) checks npm packages and GitHub Actions
+for version updates weekly. GitHub's Dependabot alerts and security-fix pull
+requests are enabled separately and don't wait for the weekly check.
