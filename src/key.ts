@@ -14,6 +14,7 @@ const paths = {
   swap: "M3 7h18l-4-4m4 4-4 4M21 17H3l4-4m-4 4 4 4",
   pressure: "M3 18a10 10 0 1 1 18 0H3z M12 14l5-6M5 12h2m5-7v2",
   thermal: "M7 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0M10 9v9m7-13h3m-3 4h2m-2 4h3",
+  fan: "M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M11 10C6-1 20 1 16 6l-3 4M14 12c13 0 5 11 2 6l-3-4M11 14C4 25 0 12 6 12h4",
   disk: "M2 14l4-10h12l4 10v6H2z M2 14h20M6 17h1m3 0h1",
   network: "M7 20V4M2 9l5-5 5 5M17 4v16m-5-5 5 5 5-5",
   internet: "M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2q-8 10 0 20 8-10 0-20",
@@ -30,7 +31,7 @@ export function icon(name: keyof typeof paths, size: number): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24">${glyph(name, "#ffffff")}</svg>`;
 }
 
-function caption(metric: Metric, { cores = "all", tileLabel, direction = "total", quality = "latency", volume = "/" }: Settings): string {
+function caption(metric: Metric, { cores = "all", tileLabel, direction = "total", quality = "latency", fan, volume = "/" }: Settings): string {
   switch (metric) {
     case "cpu": return { all: "CPU", performance: "P-CORES", efficiency: "E-CORES" }[cores];
     case "heatmap": return tileLabel === "id" ? "CPU ID" : "CPU %";
@@ -41,6 +42,7 @@ function caption(metric: Metric, { cores = "all", tileLabel, direction = "total"
     case "swap": return "SWAP";
     case "pressure": return "MEMORY";
     case "thermal": return "THERMAL";
+    case "fan": return fan ? `FAN ${fan}` : "FAN";
     case "timemachine": return "BACKUP";
     case "backupage": return "LAST TM";
     case "disk": return { total: "DISK", input: "READ", output: "WRITE" }[direction];
@@ -69,6 +71,7 @@ function formatValue(metric: Metric, value: number | undefined, settings: Settin
   if (isRate(metric)) return formatRate(value);
   if (metric === "ane") return formatRate(value * 1000, ["mW", "W"]);
   if (metric === "swap") return formatRate(value * 1024 ** 3, ["B", "KiB", "MiB", "GiB", "TiB"], 1024);
+  if (metric === "fan") return [String(Math.round(value)), "RPM"];
   if (metric === "internet") {
     if (settings.quality === "loss") return [String(Math.round(value * 10) / 10), "%"];
     return [value.toFixed(value < 10 ? 1 : 0), "ms"];
@@ -101,9 +104,9 @@ function column(fraction: number, color: string): string {
 function chartValue(number: string, unit: string, color: string): string {
   if (!unit || unit === "%") return `<text x="72" y="71" font-size="${number.length === 4 ? 36 : 46}">${number}${unit}</text>`;
   // Some SVG renderers ignore font sizes inside tspan. Center the two text runs separately.
-  const digits = number.includes(".") ? 3.5 : number.length;
+  const digits = number.includes(".") ? 3.5 : Math.min(4, number.length);
   const unitWidth = unit.length === 1 ? 20 : unit === "mW" || unit === "B/s" ? 32 : 46;
-  return `<text x="${69 - unitWidth / 2}" y="69" font-size="36">${number}</text>
+  return `<text x="${69 - unitWidth / 2}" y="69" font-size="${number.length > 4 ? 28 : 36}">${number}</text>
     <text x="${75 + 10 * digits}" y="69" font-size="20" fill="${color}">${unit}</text>`;
 }
 
@@ -207,7 +210,8 @@ export function renderKey(metric: Metric, settings: Settings, values: (number | 
   const rate = isRate(metric);
   const palette = colorSettings(metric, settings);
   const scaled = palette.unit !== "%";
-  const minimum = rate ? 1000 : palette.unit === "ms" ? (settings.quality === "jitter" ? 20 : 100) : 1;
+  const minimum = rate ? 1000 : metric === "fan" ? 5000
+    : palette.unit === "ms" ? (settings.quality === "jitter" ? 20 : 100) : 1;
   const scale = scaled ? values.reduce<number>((max, value) => Math.max(max, value ?? 0), minimum) : 100;
   const value = values.at(-1);
   const [number, unit] = formatValue(metric, value, settings);

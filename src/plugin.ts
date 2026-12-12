@@ -180,6 +180,13 @@ function sendVolumes() {
 for (const metric of metrics) streamDeck.actions.registerAction(new ResourceAction(metric));
 streamDeck.ui.onDidAppear(({ action }) => {
   if (action.manifestId.endsWith(".volume")) return sendVolumes();
+  if (action.manifestId.endsWith(".fan")) {
+    const latest = visible.get(action.id)?.source.latest;
+    if (typeof latest === "object" && "fans" in latest) {
+      return streamDeck.ui.sendToPropertyInspector({ fanCount: latest.fans.length });
+    }
+    return streamDeck.ui.sendToPropertyInspector({ error: "Fan readings unavailable. Reselect the key to retry." });
+  }
 });
 streamDeck.ui.onSendToPlugin<{ request: string }>(({ payload }) => {
   if (payload.request === "volumes") return sendVolumes();

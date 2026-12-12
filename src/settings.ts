@@ -1,7 +1,7 @@
 import type { Status } from "./metrics.ts";
 
 export const metrics = [
-  "cpu", "heatmap", "topcpu", "gpu", "ane", "memory", "swap", "pressure", "thermal",
+  "cpu", "heatmap", "topcpu", "gpu", "ane", "memory", "swap", "pressure", "thermal", "fan",
   "disk", "network", "internet", "volume", "backupage", "timemachine",
 ] as const;
 export type Metric = (typeof metrics)[number];
@@ -17,6 +17,7 @@ export type Settings = {
   direction?: "total" | "input" | "output";
   probe?: "off" | "cloudflare" | "google";
   quality?: "latency" | "jitter" | "loss";
+  fan?: number;
   volume?: string;
   colorMode?: "default" | "fixed" | "severity" | "status";
   fixedColor?: string;
@@ -47,6 +48,7 @@ export const defaultColors: Record<Metric, string> = {
   swap: "#a3b7ff",
   pressure: "#59e68c",
   thermal: "#ffa45b",
+  fan: "#67e2c5",
   disk: "#ffbb60",
   network: "#59e6a6",
   internet: "#5bc8ff",
@@ -72,6 +74,7 @@ export function refreshOnPress(metric: Metric): boolean {
 }
 
 function limits(metric: Metric, settings: Settings) {
+  if (metric === "fan") return { unit: "RPM", warning: 3500, critical: 5000 };
   if (metric === "backupage") return { unit: "h", warning: 24, critical: 48 };
   if (metric === "internet") {
     if (settings.quality === "loss") return { unit: "%", warning: 2, critical: 5 };

@@ -18,7 +18,8 @@ type CpuUsage = Record<CoreGroup, Load> & { cores: CoreLoad[] };
 type ProcessTimes = Record<string, { name: string; seconds: number }>;
 type TopApp = { app: string; percent: number };
 type Quality = { latency: number | "timeout"; jitter: number | "waiting" | "timeout"; loss: number };
-export type Sample = number | Rates | CpuUsage | TopApp | Quality;
+type FanSpeeds = { fans: (number | null)[]; fastest: number | "unavailable" };
+export type Sample = number | Rates | CpuUsage | TopApp | Quality | FanSpeeds;
 type BackupPhase = "idle" | "preparing" | "copying" | "finishing" | "stopping";
 export const memoryLevels = ["normal", "warning", "critical"] as const;
 export const thermalLevels = ["nominal", "fair", "serious", "critical"] as const;
@@ -35,6 +36,7 @@ export type MacCounters = {
   swapUsed(): number | null;
   memoryPressure(): number | null;
   thermalState(): number;
+  fanSpeeds(): (number | null)[];
   disk(): Counters;
   network(): Counters;
   mounts(): string[];
@@ -273,6 +275,12 @@ export function makeReader(mac: MacCounters, metric: SourceMetric, target: strin
         const state = thermalLevels[level];
         if (!state) throw new Error(`Unknown thermal state: ${level}`);
         return state;
+      };
+    case "fan":
+      return (): FanSpeeds => {
+        const fans = mac.fanSpeeds();
+        const available = fans.filter(speed => speed !== null);
+        return { fans, fastest: available.length ? Math.max(...available) : "unavailable" };
       };
     case "disk":
       return delta(mac.disk, rates);

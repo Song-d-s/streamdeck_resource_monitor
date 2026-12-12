@@ -24,6 +24,7 @@ export function record(history: HistoryEntry[], sample: Sample, at: number) {
 function reading({ point }: HistoryEntry, settings: Settings) {
   if (typeof point === "number") return point;
   if ("all" in point) return point[settings.cores ?? "all"];
+  if ("fans" in point) return settings.fan ? point.fans[settings.fan - 1] ?? "unavailable" : point.fastest;
   if ("latency" in point) return point[settings.quality ?? "latency"];
   return point[settings.direction ?? "total"];
 }
