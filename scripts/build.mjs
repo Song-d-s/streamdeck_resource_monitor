@@ -4,7 +4,7 @@ import { build } from "esbuild";
 import addon from "node-addon-api";
 import headers from "node-api-headers";
 import { icon, renderKey } from "../src/key.ts";
-import { metrics } from "../src/metrics.ts";
+import { metrics } from "../src/settings.ts";
 
 const plugin = "com.tedchamb.resource-monitor.sdPlugin";
 const bin = `${plugin}/bin`;

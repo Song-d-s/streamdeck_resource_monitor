@@ -15,7 +15,7 @@ monitoring service or Node.js installation is needed to use it.
 1. Double-click `com.tedchamb.resource-monitor.streamDeckPlugin` and confirm
    installation in Stream Deck. If starting from source, build it below first.
 2. Find **Mac Resource Monitor** in the actions list and drag an action to a key.
-3. Select the key to choose its display and, where applicable, direction or volume.
+3. Select the key to choose its display, colors and, where applicable, direction or volume.
    Add the same action more than once to see different readings side by side.
 
 | Action | Reading | Key options |
@@ -34,7 +34,28 @@ recent peak, not that the drive or network is saturated.
 **Volume Usage** defaults to the startup disk. Click **Refresh** after mounting
 another volume. Selections use mount paths; an unmounted selection shows
 `OFFLINE` until it returns. `--` means the first interval is still being
-measured. `ERROR` means a reading failed; check the plugin logs in Stream Deck.
+measured. If you see `ERROR`, check the key's settings and the plugin logs.
+
+## Key colors
+
+Select a key in Stream Deck and choose **Color**. **Default** keeps the original
+resource color and white value. **Fixed color** lets you pick one color for the
+icon, label, value and graph. **By severity** changes all four together using the
+latest reading, even when an older peak is still visible in the time chart.
+
+![CPU keys in both views: normal green, warning yellow, critical red and a fixed purple](color-preview.png)
+
+| Level | CPU, memory and volume | Disk and network |
+| --- | --- | --- |
+| Normal (green) | Up to 80% | Up to 80 MB/s |
+| Warning (yellow) | Above 80% through 90% | Above 80 through 90 MB/s |
+| Critical (red) | Above 90% | Above 90 MB/s |
+
+Click a swatch to change any color. Edit **Warning** and **Critical** to set
+your own limits. Warning must be lower than critical. Thresholds use unrounded
+readings, not the displayed digits. Disk and network use the selected direction's
+actual MB/s, not a percentage of the chart scale. Fractional limits such as
+`0.5` MB/s are supported. Each key keeps its settings when you switch views.
 
 ## Build from source
 
