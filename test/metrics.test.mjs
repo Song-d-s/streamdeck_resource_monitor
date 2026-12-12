@@ -80,6 +80,35 @@ function valueColor(svg) {
   return svg.match(/<g font-family="[^"]+"[^>]*fill="([^"]+)"/)?.[1];
 }
 
+test("Time Machine uses each status color, including copying without an estimate", () => {
+  const settings = {
+    colorMode: "status", idleColor: "#aabbcc", preparingColor: "#ffee00", copyingColor: "#22bbff",
+    finishingColor: "#44ffaa", stoppingColor: "#ffaa22", errorColor: "#ff6677",
+  };
+  for (const phase of ["idle", "preparing", "copying", "finishing", "stopping", "error"]) {
+    const svg = renderKey("timemachine", settings, [], phase);
+    const color = settings[`${phase}Color`];
+    assert.equal(valueColor(svg), color);
+    assert.ok(svg.includes(`stroke="${color}"`));
+    assert.ok(svg.includes(`fill="${color}">BACKUP<`));
+  }
+  for (const progress of [0, 85, 99, 100]) {
+    const svg = renderKey("timemachine", settings, [progress]);
+    assert.equal(valueColor(svg), settings.copyingColor);
+    assert.match(svg, /fill="#22bbff">COPYING</);
+    assert.match(svg, /<rect [^>]*fill="#22bbff"/);
+  }
+  assert.equal(renderKey("timemachine", settings, [], "waiting"), renderKey("timemachine", {}, [], "waiting"));
+});
+
+test("legacy Time Machine severity settings use status colors, not progress thresholds", () => {
+  const legacy = { colorMode: "severity", warningThreshold: 10, criticalThreshold: 20, criticalColor: "#ffeeaa" };
+  const current = { colorMode: "status" };
+  assert.equal(renderKey("timemachine", legacy, [95]), renderKey("timemachine", current, [95]));
+  assert.equal(renderKey("timemachine", legacy, [], "idle"), renderKey("timemachine", current, [], "idle"));
+  assert.equal(valueColor(renderKey("cpu", legacy, [95])), legacy.criticalColor);
+});
+
 test("severity follows the latest unrounded percentage, strictly above each limit", () => {
   const settings = { colorMode: "severity" };
   const color = value => valueColor(renderKey("cpu", settings, [100, value]));
@@ -115,6 +144,9 @@ test("invalid saved colors and thresholds show an error without inserting markup
   const svg = renderKey("volume", { colorMode: "fixed", fixedColor: 'red"/><script/>' }, [10]);
   assert.doesNotMatch(svg, /<script/);
   assert.match(svg, /ERROR/);
+  const backup = renderKey("timemachine", { colorMode: "status", copyingColor: 'red"/><script/>' }, [90]);
+  assert.doesNotMatch(backup, /<script/);
+  assert.match(backup, /ERROR/);
   for (const [warningThreshold, criticalThreshold] of [[90, 90], [60, 50], [-1, 20], [70, 101], [NaN, 90]]) {
     assert.match(renderKey("cpu", { colorMode: "severity", warningThreshold, criticalThreshold }, [85]), /ERROR/);
   }
