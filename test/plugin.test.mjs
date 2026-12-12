@@ -60,6 +60,10 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
   assert.equal((await next("registerPlugin")).uuid, "test");
   const keys = {
     cpu: [{}, /^CPU\d+%$/],
+    "cpu-performance": [{ cores: "performance" }, /^P-CORES(?:\d+%|N\/A)$/],
+    "cpu-efficiency": [{ cores: "efficiency" }, /^E-CORES(?:\d+%|N\/A)$/],
+    gpu: [{}, /^GPU(?:\d+%|N\/A)$/],
+    ane: [{ view: "column" }, /^ANE(?:[\d.]+m?W|N\/A)$/],
     memory: [{}, /^RAM\d+%$/],
     disk: [{}, /^DISK[\d.]+[kMGT]?B\/s$/],
     network: [{ direction: "input", colorMode: "fixed", fixedColor: "#39baff" }, /^DOWN[\d.]+[kMGT]?B\/s$/],
@@ -79,6 +83,12 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     if (message.context === "network-up") assert.doesNotMatch(svg, /#39baff/);
     waiting.delete(message.context);
   }
+
+  send("didReceiveSettings", "cpu", { cores: "efficiency" });
+  const switched = image(await next("setImage", "cpu"));
+  assert.match(switched.replace(/<[^>]+>|\s/g, ""), keys["cpu-efficiency"][1]);
+  send("keyDown", "cpu");
+  assert.deepEqual((await next("setSettings", "cpu")).payload, { cores: "efficiency", view: "column" });
 
   send("keyDown", "timemachine");
   const refreshed = image(await next(undefined, "timemachine"));

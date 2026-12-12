@@ -1,4 +1,5 @@
 #include <napi.h>
+#include <CoreFoundation/CFData.h>
 #include <CoreFoundation/CFNumber.h>
 #include <IOKit/IOKitLib.h>
 #include <IOKit/storage/IOBlockStorageDriver.h>
@@ -13,6 +14,8 @@
 #include <cstring>
 #include <memory>
 #include <string>
+
+Napi::Value CreateAneEnergyReader(const Napi::CallbackInfo &info);
 
 static Napi::Value MemoryUsed(const Napi::CallbackInfo &info) {
     vm_statistics64_data_t vm{};
@@ -36,10 +39,61 @@ static void SetCounters(Napi::Object devices, const std::string &id, uint64_t in
     devices.Set(id, counters);
 }
 
-static bool ReadCounter(CFDictionaryRef stats, CFStringRef key, int64_t &bytes) {
+static bool ReadCounter(CFDictionaryRef stats, CFStringRef key, int64_t &value) {
     auto number = static_cast<CFNumberRef>(CFDictionaryGetValue(stats, key));
     return number && CFGetTypeID(number) == CFNumberGetTypeID() &&
-           CFNumberGetValue(number, kCFNumberSInt64Type, &bytes) && bytes >= 0;
+           CFNumberGetValue(number, kCFNumberSInt64Type, &value) && value >= 0;
+}
+
+static Napi::Value CpuCoreTypes(const Napi::CallbackInfo &info) {
+    auto types = Napi::Array::New(info.Env());
+    auto cpus = IORegistryEntryCopyFromPath(kIOMainPortDefault, CFSTR("IODeviceTree:/cpus"));
+    if (!cpus) return types;
+    io_iterator_t iterator;
+    auto status = IORegistryEntryGetChildIterator(cpus, kIODeviceTreePlane, &iterator);
+    IOObjectRelease(cpus);
+    if (status != KERN_SUCCESS) throw Napi::Error::New(info.Env(), mach_error_string(status));
+
+    // Match os.cpus() by logical ID, not device-tree order or cluster size.
+    while (auto cpu = IOIteratorNext(iterator)) {
+        CFMutableDictionaryRef properties = nullptr;
+        status = IORegistryEntryCreateCFProperties(cpu, &properties, kCFAllocatorDefault, 0);
+        IOObjectRelease(cpu);
+        if (status != KERN_SUCCESS) continue;
+        auto cluster = static_cast<CFDataRef>(CFDictionaryGetValue(properties, CFSTR("cluster-type")));
+        int64_t id;
+        if (cluster && CFGetTypeID(cluster) == CFDataGetTypeID() && CFDataGetLength(cluster) &&
+            ReadCounter(properties, CFSTR("logical-cpu-id"), id) && id < UINT32_MAX) {
+            auto type = CFDataGetBytePtr(cluster)[0];
+            if (type == 'P') types.Set(uint32_t(id), "performance");
+            if (type == 'E') types.Set(uint32_t(id), "efficiency");
+        }
+        CFRelease(properties);
+    }
+    IOObjectRelease(iterator);
+    return types;
+}
+
+static Napi::Value GpuPercent(const Napi::CallbackInfo &info) {
+    io_iterator_t iterator;
+    auto status = IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator);
+    if (status != KERN_SUCCESS) throw Napi::Error::New(info.Env(), mach_error_string(status));
+    int64_t busiest = -1;
+    while (auto gpu = IOIteratorNext(iterator)) {
+        auto stats = static_cast<CFDictionaryRef>(IORegistryEntryCreateCFProperty(
+            gpu, CFSTR("PerformanceStatistics"), kCFAllocatorDefault, 0));
+        IOObjectRelease(gpu);
+        if (!stats) continue;
+        int64_t percent;
+        if (CFGetTypeID(stats) == CFDictionaryGetTypeID() &&
+            ReadCounter(stats, CFSTR("Device Utilization %"), percent) && percent <= 100) {
+            busiest = std::max(busiest, percent);
+        }
+        CFRelease(stats);
+    }
+    IOObjectRelease(iterator);
+    if (busiest < 0) return info.Env().Null();
+    return Napi::Number::New(info.Env(), busiest);
 }
 
 static Napi::Value Disk(const Napi::CallbackInfo &info) {
@@ -108,6 +162,9 @@ static Napi::Value Mounts(const Napi::CallbackInfo &info) {
 }
 
 static Napi::Object Init(Napi::Env env, Napi::Object exports) {
+    exports.Set("cpuCoreTypes", Napi::Function::New(env, CpuCoreTypes));
+    exports.Set("gpuPercent", Napi::Function::New(env, GpuPercent));
+    exports.Set("createAneEnergyReader", Napi::Function::New(env, CreateAneEnergyReader));
     exports.Set("memoryUsed", Napi::Function::New(env, MemoryUsed));
     exports.Set("disk", Napi::Function::New(env, Disk));
     exports.Set("network", Napi::Function::New(env, Network));

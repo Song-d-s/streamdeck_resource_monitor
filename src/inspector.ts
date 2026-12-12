@@ -15,6 +15,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   }
   const socket = new WebSocket(`ws://127.0.0.1:${port}`);
   const controls = document.querySelector("fieldset")!;
+  const cores = document.querySelector<HTMLSelectElement>("#cores")!;
   const direction = document.querySelector<HTMLSelectElement>("#direction")!;
   const volume = document.querySelector<HTMLSelectElement>("#volume")!;
   const colorMode = document.querySelector<HTMLSelectElement>("#colorMode")!;
@@ -23,22 +24,25 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   const warning = document.querySelector<HTMLInputElement>("#warningThreshold")!;
   const critical = document.querySelector<HTMLInputElement>("#criticalThreshold")!;
   const colorError = document.querySelector<HTMLElement>("#colorError")!;
-  const rate = isRate(metric);
   let settings = payload.settings;
   let mounts = ["/"];
 
-  if (rate) {
-    for (const unit of severity.querySelectorAll(".unit")) unit.textContent = "MB/s";
+  if (isRate(metric)) {
     document.querySelector<HTMLElement>("#activity")!.hidden = false;
     const disk = metric === "disk";
     direction.add(new Option(disk ? "Read + write" : "Download + upload", "total"));
     direction.add(new Option(disk ? "Read" : "Download", "input"));
     direction.add(new Option(disk ? "Write" : "Upload", "output"));
     document.querySelector("#scale")!.textContent = "Scale follows the peak over 60 seconds (minimum 1 kB/s).";
+  } else if (metric === "ane") {
+    document.querySelector("#scale")!.textContent = "Power, not utilization. Scale follows the 60-second peak (minimum 1 W).";
   } else {
     warning.max = critical.max = "100";
   }
-  if (metric === "volume") {
+  if (metric === "cpu") {
+    document.querySelector<HTMLElement>("#processor")!.hidden = false;
+    document.querySelector("#scale")!.textContent = "The chart shows 60 seconds. Separate core groups require Apple silicon.";
+  } else if (metric === "volume") {
     document.querySelector<HTMLElement>("#storage")!.hidden = false;
     document.querySelector("button")!.onclick = () => {
       socket.send(JSON.stringify({ action, context: uuid, event: "sendToPlugin", payload: { request: "volumes" } }));
@@ -59,7 +63,9 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     };
     warning.value = String(palette.warningThreshold);
     critical.value = String(palette.criticalThreshold);
-    document.querySelector("#normalLimit")!.textContent = `Up to ${warning.value}${rate ? " MB/s" : "%"}`;
+    for (const unit of severity.querySelectorAll(".unit")) unit.textContent = palette.unit;
+    const suffix = palette.unit === "%" ? "%" : ` ${palette.unit}`;
+    document.querySelector("#normalLimit")!.textContent = `Up to ${warning.value}${suffix}`;
     colorError.textContent = palette.error;
   }
 
@@ -67,6 +73,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="view"]')) {
       radio.checked = radio.value === (settings.view ?? "chart");
     }
+    cores.value = settings.cores ?? "all";
     direction.value = settings.direction ?? "total";
     updateColors();
     if (metric !== "volume") return;
