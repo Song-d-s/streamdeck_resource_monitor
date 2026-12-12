@@ -29,6 +29,7 @@
     input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 2px; }
     input[type="number"] { flex: 1; min-width: 0; padding: 0 6px; cursor: text; }
     .unit { width: 32px; }
+    #statusColors:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
     p { margin: 4px 0 0 84px; line-height: 1.45; color: #bcbcbc; }
     [role="alert"] { color: #ffadad; }
   </style>
@@ -80,10 +81,35 @@
         <select id="colorMode" name="colorMode">
           <option value="default">Default</option>
           <option value="fixed">Fixed color</option>
-          <option value="severity">By severity</option>
         </select>
         <input type="color" name="fixedColor" aria-label="Fixed color" hidden>
       </div>
+    </div>
+    <div id="statusColors" hidden>
+      <label class="row">
+        <span class="label">Idle</span>
+        <input type="color" name="idleColor" aria-label="Idle color">
+      </label>
+      <label class="row">
+        <span class="label">Preparing</span>
+        <input type="color" name="preparingColor" aria-label="Preparing color">
+      </label>
+      <label class="row">
+        <span class="label">Copying</span>
+        <input type="color" name="copyingColor" aria-label="Copying color">
+      </label>
+      <label class="row">
+        <span class="label">Finishing</span>
+        <input type="color" name="finishingColor" aria-label="Finishing color">
+      </label>
+      <label class="row">
+        <span class="label">Stopping</span>
+        <input type="color" name="stoppingColor" aria-label="Stopping color">
+      </label>
+      <label class="row">
+        <span class="label">Error</span>
+        <input type="color" name="errorColor" aria-label="Error color">
+      </label>
     </div>
     <div id="severity" hidden>
       <div class="row">

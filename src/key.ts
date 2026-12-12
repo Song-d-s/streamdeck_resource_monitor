@@ -110,6 +110,9 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
     status = "error";
   } else if (palette.colorMode === "fixed") {
     highlight = palette.fixedColor;
+  } else if (palette.statusColors) {
+    const phase = status ?? (value === undefined ? "waiting" : "copying");
+    if (phase !== "waiting" && phase !== "offline" && phase !== "unavailable") highlight = palette.statusColors[phase];
   } else if (palette.colorMode === "severity" && value !== undefined && !status) {
     const reading = rate ? value / 1_000_000 : value;
     if (reading > palette.criticalThreshold) highlight = palette.criticalColor;

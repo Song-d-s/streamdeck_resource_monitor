@@ -27,7 +27,7 @@ monitoring service or Node.js installation is needed to use it.
 | Disk Activity | Aggregate block storage throughput | Read + write, read, or write |
 | Network Activity | Wi-Fi and Ethernet throughput | Download + upload, download, or upload |
 | Volume Usage | Percentage of capacity used | Startup disk or a mounted volume |
-| Time Machine | Current backup phase and percentage complete | Press to refresh |
+| Time Machine | Current backup phase and percentage complete | Colors by status, press to refresh |
 
 Percentages use a fixed 0-100% scale. Rates use decimal bytes per second
 (`1 MB/s = 1,000,000 B/s`). Both rate views scale to the highest reading in
@@ -64,7 +64,15 @@ shows **Idle** between backups, **Preparing** while macOS finds changes, and
 **Copying** with a percentage and progress bar when Time Machine has an estimate.
 It also shows **Finishing** or **Stopping** before returning to **Idle**.
 
-![Time Machine key showing idle, preparing, copying at 56 percent, and finishing](time-machine-preview.png)
+Under **Color**, select **By status** to pick colors for **Idle**, **Preparing**,
+**Copying**, **Finishing**, **Stopping** and **Error**. The Copying color applies
+to the percentage and progress bar, and stays the same even when the estimate
+is unavailable. Error indicates a problem reading the backup status.
+
+![Time Machine status colors: idle, preparing, copying, finishing, stopping and error](time-machine-preview.png)
+
+Time Machine keys previously set to **By severity** now use **By status**
+instead. **Default** and **Fixed color** are unchanged.
 
 Visible Time Machine keys share one read-only `tmutil status -X` check about
 every five seconds. **Press the key to refresh immediately.** This never
@@ -75,12 +83,13 @@ key shows the phase alone instead of guessing from the byte counts.
 
 Select a key in Stream Deck and choose **Color**. **Default** keeps the original
 resource color and white value. **Fixed color** lets you pick one color for the
-icon, label, value and graph. **By severity** changes all four together using the
-latest reading, even when an older peak is still visible in the time chart.
+icon, label, value and graph. On resource meters, **By severity** changes all
+four together using the latest reading, even when an older peak is still
+visible in the time chart.
 
 ![CPU keys in both views: normal green, warning yellow, critical red and a fixed purple](color-preview.png)
 
-| Level | CPU, GPU, memory, volume and backup progress | Disk and network | Neural Engine |
+| Level | CPU, GPU, memory and volume | Disk and network | Neural Engine |
 | --- | --- | --- | --- |
 | Normal (green) | Up to 80% | Up to 80 MB/s | Up to 0.8 W |
 | Warning (yellow) | Above 80% through 90% | Above 80 through 90 MB/s | Above 0.8 through 0.9 W |

@@ -20,6 +20,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   const volume = document.querySelector<HTMLSelectElement>("#volume")!;
   const colorMode = document.querySelector<HTMLSelectElement>("#colorMode")!;
   const fixedColor = document.querySelector<HTMLInputElement>('input[name="fixedColor"]')!;
+  const statusColors = document.querySelector<HTMLElement>("#statusColors")!;
   const severity = document.querySelector<HTMLElement>("#severity")!;
   const warning = document.querySelector<HTMLInputElement>("#warningThreshold")!;
   const critical = document.querySelector<HTMLInputElement>("#criticalThreshold")!;
@@ -27,6 +28,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   let settings = payload.settings;
   let mounts = ["/"];
 
+  colorMode.add(metric === "timemachine" ? new Option("By status", "status") : new Option("By severity", "severity"));
   if (isRate(metric)) {
     document.querySelector<HTMLElement>("#activity")!.hidden = false;
     const disk = metric === "disk";
@@ -50,24 +52,30 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   } else if (metric === "timemachine") {
     document.querySelector<HTMLElement>("#display")!.hidden = true;
     document.querySelector("#press")!.textContent = "Press to refresh status. This never starts or stops a backup.";
-    document.querySelector("#scale")!.textContent = "Color thresholds use the percentage copied.";
+    document.querySelector<HTMLElement>("#scale")!.hidden = true;
   }
 
   const updateColors = (palette = colorSettings(metric, settings)) => {
     colorMode.value = palette.colorMode;
     fixedColor.hidden = palette.colorMode !== "fixed";
     fixedColor.value = palette.fixedColor;
+    statusColors.hidden = !palette.statusColors;
+    if (palette.statusColors) {
+      for (const [phase, color] of Object.entries(palette.statusColors)) {
+        statusColors.querySelector<HTMLInputElement>(`[name="${phase}Color"]`)!.value = color;
+      }
+    }
     severity.hidden = palette.colorMode !== "severity";
     for (const name of ["normalColor", "warningColor", "criticalColor"] as const) {
       severity.querySelector<HTMLInputElement>(`#${name}`)!.value = palette[name];
-    };
+    }
     warning.value = String(palette.warningThreshold);
     critical.value = String(palette.criticalThreshold);
     for (const unit of severity.querySelectorAll(".unit")) unit.textContent = palette.unit;
     const suffix = palette.unit === "%" ? "%" : ` ${palette.unit}`;
     document.querySelector("#normalLimit")!.textContent = `Up to ${warning.value}${suffix}`;
     colorError.textContent = palette.error;
-  }
+  };
 
   function update() {
     for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="view"]')) {
@@ -112,6 +120,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   controls.onchange = ({ target }) => {
     if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement) {
       const next = { ...settings, [target.name]: target.value };
+      if (statusColors.contains(target)) next.colorMode = "status";
       if (target === warning || target === critical) {
         // Read the pair together so users can move both limits past the old critical threshold.
         next.warningThreshold = warning.valueAsNumber;
