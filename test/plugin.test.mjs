@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { on, once } from "node:events";
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { WebSocketServer } from "ws";
+
+function image(message) {
+  assert.equal(message.event, "setImage");
+  const [type, data] = message.payload.image.split(",");
+  assert.equal(type, "data:image/svg+xml;base64");
+  const svg = Buffer.from(data, "base64").toString();
+  assert.doesNotMatch(svg, /NaN|Infinity|ERROR/);
+  return svg;
+}
+
+test("bundled plugin serves live, independent keys and stops when hidden", async t => {
+  const home = mkdtempSync(join(tmpdir(), "resource-monitor-test-"));
+  const folder = "com.tedchamb.resource-monitor.sdPlugin";
+  const cwd = join(home, folder);
+  cpSync(folder, cwd, { recursive: true });
+  const manifest = JSON.parse(readFileSync(join(cwd, "manifest.json"), "utf8"));
+  const server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+  const signal = AbortSignal.timeout(10000);
+  await once(server, "listening", { signal });
+  const info = {
+    application: { version: "7.1.0", platform: "mac", language: "en" },
+    plugin: { uuid: manifest.UUID, version: manifest.Version },
+    devices: [{ id: "deck", type: 0, name: "Test", size: { columns: 5, rows: 3 } }],
+  };
+  const connected = once(server, "connection", { signal });
+  const plugin = spawn(process.execPath, [
+    manifest.CodePath, "-port", String(server.address().port), "-pluginUUID", "test",
+    "-registerEvent", "registerPlugin", "-info", JSON.stringify(info),
+  ], { cwd, env: { HOME: home }, stdio: "inherit" });
+  t.after(() => {
+    if (plugin.exitCode === null) plugin.kill();
+    for (const client of server.clients) client.terminate();
+    server.close();
+    rmSync(home, { recursive: true });
+  });
+
+  const [socket] = await connected;
+  const messages = on(socket, "message", { signal });
+  async function next(event, context) {
+    for (;;) {
+      const { value: [data] } = await messages.next();
+      const message = JSON.parse(data);
+      if (message.event === event && (!context || message.context === context)) return message;
+    }
+  }
+  function send(event, context, settings = {}) {
+    const action = `${manifest.UUID}.${context.split("-")[0]}`;
+    const payload = { controller: "Keypad", settings, coordinates: { column: 0, row: 0 }, isInMultiAction: false };
+    socket.send(JSON.stringify({ event, action, context, device: "deck", payload }));
+  }
+
+  assert.equal((await next("registerPlugin")).uuid, "test");
+  const keys = {
+    cpu: [{}, /^CPU\d+%$/],
+    memory: [{}, /^RAM\d+%$/],
+    disk: [{}, /^DISK[\d.]+[kMGT]?B\/s$/],
+    network: [{ direction: "input" }, /^DOWN[\d.]+[kMGT]?B\/s$/],
+    "network-up": [{ direction: "output", view: "column" }, /^UP[\d.]+[kMGT]?B\/s$/],
+    volume: [{}, /^STARTUP\d+%$/],
+    "volume-missing": [{ volume: "/Volumes/NoSuchTestMount" }, /OFFLINE$/],
+  };
+  for (const [id, [settings]] of Object.entries(keys)) send("willAppear", id, settings);
+  const waiting = new Set(Object.keys(keys));
+  while (waiting.size) {
+    const message = await next("setImage");
+    const svg = image(message);
+    if (svg.includes("--")) continue;
+    assert.match(svg.replace(/<[^>]+>|\s/g, ""), keys[message.context][1]);
+    waiting.delete(message.context);
+  }
+
+  send("keyDown", "network");
+  assert.deepEqual((await next("setSettings", "network")).payload, { direction: "input", view: "column" });
+  assert.doesNotMatch(image(await next("setImage", "network")), /<circle/);
+  send("didReceiveSettings", "network-up", { direction: "total", view: "chart" });
+  const changed = image(await next("setImage", "network-up"));
+  assert.match(changed, />NET</);
+  assert.match(changed, /<circle/);
+
+  send("propertyInspectorDidAppear", "volume");
+  assert.ok((await next("sendToPropertyInspector", "volume")).payload.volumes.includes("/"));
+  const exited = once(plugin, "exit", { signal });
+  for (const id of Object.keys(keys)) send("willDisappear", id);
+  socket.close();
+  assert.equal((await exited)[0], 0);
+});

@@ -1,0 +1,26 @@
+{
+  "name": "streamdeck-resource-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc && node scripts/build.mjs",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "package": "npm run build && streamdeck pack com.tedchamb.resource-monitor.sdPlugin --no-update-check --output dist --force"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "^3.0.7"
+  },
+  "devDependencies": {
+    "@elgato/cli": "^1.10.6",
+    "@types/node": "^24.19.4",
+    "esbuild": "^0.28.2",
+    "node-addon-api": "^8.9.2",
+    "node-api-headers": "^1.9.0",
+    "typescript": "^7.0.2",
+    "ws": "^8.23.1"
+  }
+}

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mac Resource Monitor</title>
+  <style>
+    :root { color-scheme: dark; font: 12px -apple-system, sans-serif; color: #e7e7e7; }
+    body { margin: 8px; }
+    fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+    .row { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: center; margin-bottom: 8px; }
+    [hidden] { display: none; }
+    .label { text-align: right; color: #c6c6c6; }
+    .options { display: flex; gap: 4px; min-width: 0; }
+    .options label { flex: 1; cursor: pointer; }
+    input { position: absolute; opacity: 0; }
+    .options span, button, select {
+      font: inherit; color: inherit; border: 0; border-radius: 4px; background: #414141;
+      height: 28px; cursor: pointer;
+    }
+    .options span { display: flex; align-items: center; justify-content: center; gap: 5px; }
+    input:checked + span { color: white; background: #1265ac; }
+    input:focus-visible + span { outline: 2px solid #7ccaff; }
+    select { padding: 0 6px; min-width: 0; flex: 1; }
+    button { padding: 0 9px; }
+    button:hover, input:not(:checked) + span:hover { background: #555; }
+    p { margin: 4px 0 0 84px; line-height: 1.45; color: #bcbcbc; }
+    #error { color: #ffadad; }
+  </style>
+  <script defer src="../bin/inspector.js"></script>
+</head>
+<body>
+  <fieldset disabled>
+    <div class="row">
+      <span class="label" id="view-label">Display</span>
+      <div class="options" role="radiogroup" aria-labelledby="view-label">
+        <label>
+          <input type="radio" name="view" value="chart" checked>
+          <span>
+            <svg width="16" height="14" aria-hidden="true"><path d="M1 11L5 6L8 9L14 2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            Time chart
+          </span>
+        </label>
+        <label>
+          <input type="radio" name="view" value="column">
+          <span>
+            <svg width="10" height="14" aria-hidden="true"><rect x="2" y="1" width="6" height="12" fill="currentColor"/></svg>
+            Column
+          </span>
+        </label>
+      </div>
+    </div>
+    <div class="row" id="activity" hidden>
+      <label class="label" for="direction">Measure</label>
+      <select id="direction" name="direction"></select>
+    </div>
+    <div class="row" id="storage" hidden>
+      <label class="label" for="volume">Volume</label>
+      <div class="options">
+        <select id="volume" name="volume"></select>
+        <button type="button">Refresh</button>
+      </div>
+    </div>
+  </fieldset>
+  <p>Press the key to switch views.</p>
+  <p id="scale">The chart shows the last 60 seconds.</p>
+  <p id="error" role="alert"></p>
+</body>
+</html>
