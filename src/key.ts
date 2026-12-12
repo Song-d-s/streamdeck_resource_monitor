@@ -6,6 +6,8 @@ export const historyLength = 60;
 const paths = {
   category: "M2 14h5l3-10 4 16 3-10h5",
   cpu: "M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3",
+  gpu: "M2 5h20v13H2z M6 18v3h9v-3M8 8a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7M15 10h3m-3 3h3",
+  ane: "M5 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M5 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M19 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M5 8v8M7.5 6.5l9 4.5m0 2-9 4.5",
   memory: "M2 6h20v11H2z M6 10v3m4-3v3m4-3v3m4-3v3M5 17v2m4-2v2m6-2v2m4-2v2",
   disk: "M2 14l4-10h12l4 10v6H2z M2 14h20M6 17h1m3 0h1",
   network: "M7 20V4M2 9l5-5 5 5M17 4v16m-5-5 5 5 5-5",
@@ -21,9 +23,11 @@ export function icon(name: keyof typeof paths, size: number): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24">${glyph(name, "#ffffff")}</svg>`;
 }
 
-function caption(metric: Metric, { direction = "total", volume = "/" }: Settings): string {
+function caption(metric: Metric, { cores = "all", direction = "total", volume = "/" }: Settings): string {
   switch (metric) {
-    case "cpu": return "CPU";
+    case "cpu": return { all: "CPU", performance: "P-CORES", efficiency: "E-CORES" }[cores];
+    case "gpu": return "GPU";
+    case "ane": return "ANE";
     case "memory": return "RAM";
     case "timemachine": return "BACKUP";
     case "disk": return { total: "DISK", input: "READ", output: "WRITE" }[direction];
@@ -36,15 +40,14 @@ function caption(metric: Metric, { direction = "total", volume = "/" }: Settings
   }
 }
 
-export function formatRate(bytes: number): [string, string] {
-  const units = ["B/s", "kB/s", "MB/s", "GB/s", "TB/s", "PB/s"] as const;
+export function formatRate(value: number, units = ["B/s", "kB/s", "MB/s", "GB/s", "TB/s", "PB/s"]): [string, string] {
   let unit = 0;
-  while (bytes >= 999.5 && unit < units.length - 1) {
-    bytes /= 1000;
+  while (value >= 999.5 && unit < units.length - 1) {
+    value /= 1000;
     unit++;
   }
-  const precision = !unit || bytes >= 99.95 ? 0 : bytes >= 9.995 ? 1 : 2;
-  return [bytes.toFixed(precision), units[unit]!];
+  const precision = !unit || value >= 99.95 ? 0 : value >= 9.995 ? 1 : 2;
+  return [value.toFixed(precision), units[unit]!];
 }
 
 function chart(values: number[], scale: number, color: string, marker = "#ffffff"): string {
@@ -72,7 +75,7 @@ function chartValue(number: string, unit: string, color: string): string {
   if (!unit || unit === "%") return `<text x="72" y="71" font-size="46">${number}${unit}</text>`;
   // Some SVG renderers ignore font sizes inside tspan. Center the two text runs separately.
   const digits = number.includes(".") ? 3.5 : number.length;
-  const unitWidth = unit === "B/s" ? 32 : 46;
+  const unitWidth = unit === "W" ? 20 : unit === "mW" || unit === "B/s" ? 32 : 46;
   return `<text x="${69 - unitWidth / 2}" y="69" font-size="36">${number}</text>
     <text x="${75 + 10 * digits}" y="69" font-size="20" fill="${color}">${unit}</text>`;
 }
@@ -95,9 +98,11 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
   const labelWidth = Array.from(label).reduce((width, ch) => width + (ch > "~" || "MW".includes(ch) ? 1 : 0.75), 0);
   const escaped = label.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   const rate = isRate(metric);
-  const scale = rate ? Math.max(1000, ...values) : 100;
+  const scaled = rate || metric === "ane";
+  const scale = scaled ? Math.max(rate ? 1000 : 1, ...values) : 100;
   const value = values.at(-1);
-  const [number, unit] = value === undefined ? ["--", ""] : rate ? formatRate(value) : [String(Math.round(value)), "%"];
+  const [number, unit] = value === undefined ? ["--", ""] : rate ? formatRate(value)
+    : metric === "ane" ? formatRate(value * 1000, ["mW", "W"]) : [String(Math.round(value)), "%"];
 
   const palette = colorSettings(metric, settings);
   let highlight: string | undefined;
@@ -107,7 +112,7 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
     highlight = palette.fixedColor;
   } else if (palette.statusColors) {
     const phase = status ?? (value === undefined ? "waiting" : "copying");
-    if (phase !== "waiting" && phase !== "offline") highlight = palette.statusColors[phase];
+    if (phase !== "waiting" && phase !== "offline" && phase !== "unavailable") highlight = palette.statusColors[phase];
   } else if (palette.colorMode === "severity" && value !== undefined && !status) {
     const reading = rate ? value / 1_000_000 : value;
     if (reading > palette.criticalThreshold) highlight = palette.criticalColor;
@@ -117,15 +122,15 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
   const color = highlight ?? defaultColors[metric];
 
   let body: string;
-  if (status === "offline" || status === "error") {
-    body = `<text x="72" y="94" font-size="25">${status === "offline" ? "OFFLINE" : "ERROR"}</text>`;
+  if (status === "offline" || status === "error" || status === "unavailable") {
+    body = `<text x="72" y="94" font-size="25">${status === "unavailable" ? "N/A" : status.toUpperCase()}</text>`;
   } else if (metric === "timemachine") {
     body = backupProgress(value, status, color);
   } else if (settings.view === "column") {
-    const size = rate || number.length === 3 ? 34 : 43;
+    const size = scaled || number.length === 3 ? 34 : 43;
     body = `${column((value ?? 0) / scale, color)}
-      <text x="52" y="${rate ? 87 : 103}" font-size="${size}">${number}${rate ? "" : unit}</text>
-      ${rate ? `<text x="52" y="115" font-size="23" fill="${color}">${unit}</text>` : ""}`;
+      <text x="52" y="${scaled ? 87 : 103}" font-size="${size}">${number}${scaled ? "" : unit}</text>
+      ${scaled ? `<text x="52" y="115" font-size="23" fill="${color}">${unit}</text>` : ""}`;
   } else {
     body = chart(values, scale, color, highlight) + chartValue(number, unit, color);
   }

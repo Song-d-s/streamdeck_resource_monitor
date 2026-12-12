@@ -4,8 +4,8 @@
   "Name": "Mac Resource Monitor",
   "Category": "Mac Resource Monitor",
   "Author": "tedchamb",
-  "Description": "Live CPU, memory, disk, network and volume charts plus Time Machine backup status and progress for macOS.",
-  "Version": "1.3.0.0",
+  "Description": "Live CPU, GPU, Neural Engine, memory, disk, network and volume charts plus Time Machine backup status and progress for macOS.",
+  "Version": "1.4.0.0",
   "Icon": "imgs/plugin",
   "CategoryIcon": "imgs/category",
   "CodePath": "bin/plugin.js",
@@ -27,7 +27,7 @@
     {
       "UUID": "com.tedchamb.resource-monitor.cpu",
       "Name": "CPU Usage",
-      "Tooltip": "Percentage of CPU time in use across all cores.",
+      "Tooltip": "CPU usage across all cores, performance cores or efficiency cores.",
       "Icon": "imgs/cpu",
       "Controllers": [
         "Keypad"
@@ -39,6 +39,44 @@
       "States": [
         {
           "Image": "imgs/cpu-key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.tedchamb.resource-monitor.gpu",
+      "Name": "GPU Usage",
+      "Tooltip": "Percentage of time the GPU is busy.",
+      "Icon": "imgs/gpu",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableCaching": true,
+      "SupportedInMultiActions": false,
+      "SupportedInKeyLogicActions": false,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/gpu-key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.tedchamb.resource-monitor.ane",
+      "Name": "Neural Engine Power",
+      "Tooltip": "Average Apple Neural Engine power in milliwatts or watts, not a utilization percentage.",
+      "Icon": "imgs/ane",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableCaching": true,
+      "SupportedInMultiActions": false,
+      "SupportedInKeyLogicActions": false,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/ane-key",
           "ShowTitle": false
         }
       ]

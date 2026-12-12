@@ -1,6 +1,6 @@
 # Mac Resource Monitor
 
-One Elgato Stream Deck plugin with five macOS resource meters and a Time Machine
+One Elgato Stream Deck plugin with seven macOS resource meters and a Time Machine
 status key. **Press a meter** to switch it between a scrolling 60-second chart
 and a single vertical column. Each meter remembers its own view.
 
@@ -15,12 +15,14 @@ monitoring service or Node.js installation is needed to use it.
 1. Double-click `com.tedchamb.resource-monitor.streamDeckPlugin` and confirm
    installation in Stream Deck. If starting from source, build it below first.
 2. Find **Mac Resource Monitor** in the actions list and drag an action to a key.
-3. Select the key to choose its display, colors and, where applicable, direction or volume.
+3. Select the key to choose its display, colors and, where applicable, cores, direction or volume.
    Add the same action more than once to see different readings side by side.
 
 | Action | Reading | Key options |
 | --- | --- | --- |
-| CPU Usage | Non-idle CPU time across all cores | Chart or column |
+| CPU Usage | Non-idle time across the selected CPU cores | All, performance or efficiency cores |
+| GPU Usage | GPU utilization | Chart or column |
+| Neural Engine Power | Average Apple Neural Engine power in mW or W | Chart or column |
 | Memory Usage | Estimated physical RAM in use, not memory pressure | Chart or column |
 | Disk Activity | Aggregate block storage throughput | Read + write, read, or write |
 | Network Activity | Wi-Fi and Ethernet throughput | Download + upload, download, or upload |
@@ -36,6 +38,24 @@ recent peak, not that the drive or network is saturated.
 another volume. Selections use mount paths; an unmounted selection shows
 `OFFLINE` until it returns. `--` means the first interval is still being
 measured. If you see `ERROR`, check the key's settings and the plugin logs.
+
+## Processor keys
+
+**CPU Usage** defaults to **All cores**. It never includes the GPU or Neural
+Engine. On Apple silicon, add two more CPU keys and set **Cores** to
+**Performance cores** and **Efficiency cores** to compare the groups side by
+side. Each percentage measures busy time within that group.
+
+![All CPU cores, performance cores, efficiency cores, GPU usage and Neural Engine power in both views](processor-preview.png)
+
+**GPU Usage** shows the busiest GPU reporting device utilization, not individual
+GPU cores. **Neural Engine Power** shows power, not a utilization percentage.
+Its scale follows the highest power over the last 60 seconds, with a minimum
+of 1 W. A full column indicates a recent peak, not maximum capacity.
+
+These keys don't require administrator access. A reading of `N/A` means the
+Mac or macOS version doesn't expose a supported counter. This is different
+from an idle reading of `0%` or `0 mW`. Intel Macs can still use **All cores**.
 
 ## Time Machine
 
@@ -69,17 +89,18 @@ visible in the time chart.
 
 ![CPU keys in both views: normal green, warning yellow, critical red and a fixed purple](color-preview.png)
 
-| Level | CPU, memory and volume | Disk and network |
-| --- | --- | --- |
-| Normal (green) | Up to 80% | Up to 80 MB/s |
-| Warning (yellow) | Above 80% through 90% | Above 80 through 90 MB/s |
-| Critical (red) | Above 90% | Above 90 MB/s |
+| Level | CPU, GPU, memory and volume | Disk and network | Neural Engine |
+| --- | --- | --- | --- |
+| Normal (green) | Up to 80% | Up to 80 MB/s | Up to 0.8 W |
+| Warning (yellow) | Above 80% through 90% | Above 80 through 90 MB/s | Above 0.8 through 0.9 W |
+| Critical (red) | Above 90% | Above 90 MB/s | Above 0.9 W |
 
 Click a swatch to change any color. Edit **Warning** and **Critical** to set
 your own limits. Warning must be lower than critical. Thresholds use unrounded
 readings, not the displayed digits. Disk and network use the selected direction's
-actual MB/s, not a percentage of the chart scale. Fractional limits such as
-`0.5` MB/s are supported. Each key keeps its settings when you switch views.
+actual MB/s, not a percentage of the chart scale. Enter Neural Engine thresholds
+in watts even when the key shows milliwatts (`0.5` W = `500` mW). Each key
+keeps its settings when you switch views.
 
 ## Build from source
 
@@ -107,6 +128,14 @@ stay on the Mac.
 - CPU and throughput are differences between successive counters. Disk and
   network rates are calculated per device before summing, so a newly connected
   device's lifetime traffic is not counted as a spike.
+- CPU keys share one set of time counters, grouped by logical CPU ID and
+  cluster type from IOKit. GPU usage comes from the driver's device utilization
+  statistic.
+- Neural Engine power is the change in energy divided by elapsed time. The
+  plugin uses the optional, undocumented IOReport interface: Energy Model on
+  macOS 13-26 and known AppleCLPC counters on macOS 27, where Energy Model
+  readings can freeze. Unknown drivers on macOS 27 show `N/A` rather than
+  guessing a counter.
 - RAM combines non-purgeable anonymous, wired and physically compressed pages.
 - A universal Node-API module reads Mach, IOKit and network counters without
   launching command-line utilities on every tick. Network readings use `en*`

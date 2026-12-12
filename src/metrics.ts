@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
 import { statfs } from "node:fs/promises";
-import { cpus, totalmem } from "node:os";
+import { cpus, totalmem, type CpuInfo } from "node:os";
 import { promisify } from "node:util";
 import { parse } from "plist";
-import type { Metric } from "./settings.ts";
+import type { CoreGroup, Metric } from "./settings.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -11,31 +11,42 @@ type Bytes = { input: number; output: number };
 type Counters = Record<string, Bytes>;
 type Rates = Bytes & { total: number };
 type Ticks = { busy: number; idle: number };
-export type Sample = number | Rates;
+type CoreTypes = (Exclude<CoreGroup, "all"> | undefined)[];
+type CpuUsage = Record<CoreGroup, number | "waiting" | "unavailable">;
+export type Sample = number | Rates | CpuUsage;
 type BackupPhase = "idle" | "preparing" | "copying" | "finishing" | "stopping";
-export type Status = "waiting" | "offline" | "error" | BackupPhase;
+export type Status = "waiting" | "unavailable" | "offline" | "error" | BackupPhase;
 export type Reader = () => Sample | Status | Promise<Sample | Status>;
 
 export type MacCounters = {
+  cpuCoreTypes(): CoreTypes;
+  gpuPercent(): number | null;
+  createAneEnergyReader(): (() => number) | null;
   memoryUsed(): number;
   disk(): Counters;
   network(): Counters;
   mounts(): string[];
 };
 
-function cpuTicks(): Ticks {
-  const cores = cpus();
+export function cpuTicks(cores: CpuInfo[], types: CoreTypes) {
   if (!cores.length) throw new Error("No CPU counters available");
-  let busy = 0;
-  let idle = 0;
-  for (const { times } of cores) {
-    busy += times.user + times.nice + times.sys + times.irq;
-    idle += times.idle;
+  const totals: Partial<Record<CoreGroup, Ticks>> = {};
+  function add(group: CoreGroup, busy: number, idle: number) {
+    const sum = totals[group] ??= { busy: 0, idle: 0 };
+    sum.busy += busy;
+    sum.idle += idle;
   }
-  return { busy, idle };
+  for (const [i, { times }] of cores.entries()) {
+    const busy = times.user + times.nice + times.sys + times.irq;
+    add("all", busy, times.idle);
+    const type = types[i];
+    if (type) add(type, busy, times.idle);
+  }
+  return totals;
 }
 
-export function cpuPercent(before: Ticks, after: Ticks): number | "waiting" {
+export function cpuPercent(before: Ticks | undefined, after: Ticks | undefined): number | "waiting" | "unavailable" {
+  if (!before || !after) return "unavailable";
   const busy = after.busy - before.busy;
   const idle = after.idle - before.idle;
   if (busy < 0 || idle < 0 || busy + idle === 0) return "waiting";
@@ -99,8 +110,21 @@ export function timeMachineStatus(xml: string): number | BackupPhase {
 
 export function makeReader(mac: MacCounters, metric: Metric, volume: string): Reader {
   switch (metric) {
-    case "cpu":
-      return delta(cpuTicks, cpuPercent);
+    case "cpu": {
+      const types = mac.cpuCoreTypes();
+      return delta(() => cpuTicks(cpus(), types), (before, after) => ({
+        all: cpuPercent(before.all, after.all),
+        performance: cpuPercent(before.performance, after.performance),
+        efficiency: cpuPercent(before.efficiency, after.efficiency),
+      }));
+    }
+    case "gpu":
+      return () => mac.gpuPercent() ?? "unavailable";
+    case "ane": {
+      const joules = mac.createAneEnergyReader();
+      if (!joules) return () => "unavailable";
+      return delta(joules, (before, after, seconds) => after < before ? "waiting" : (after - before) / seconds);
+    }
     case "memory":
       return () => Math.min(100, (100 * mac.memoryUsed()) / totalmem());
     case "disk":

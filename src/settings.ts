@@ -1,7 +1,9 @@
-export const metrics = ["cpu", "memory", "disk", "network", "volume", "timemachine"] as const;
+export const metrics = ["cpu", "gpu", "ane", "memory", "disk", "network", "volume", "timemachine"] as const;
 export type Metric = (typeof metrics)[number];
+export type CoreGroup = "all" | "performance" | "efficiency";
 export type Settings = {
   view?: "chart" | "column";
+  cores?: CoreGroup;
   direction?: "total" | "input" | "output";
   volume?: string;
   colorMode?: "default" | "fixed" | "severity" | "status";
@@ -21,6 +23,8 @@ export type Settings = {
 
 export const defaultColors: Record<Metric, string> = {
   cpu: "#4fe1ee",
+  gpu: "#afe96a",
+  ane: "#f593ef",
   memory: "#bc9aff",
   disk: "#ffbb60",
   network: "#59e6a6",
@@ -33,10 +37,11 @@ export function isRate(metric: Metric): boolean {
 }
 
 export function colorSettings(metric: Metric, settings: Settings) {
+  const unit = isRate(metric) ? "MB/s" : metric === "ane" ? "W" : "%";
   const {
     colorMode: savedMode = "default", fixedColor = defaultColors[metric],
     normalColor = "#59e68c", warningColor = "#ffdb45", criticalColor = "#ff5555",
-    warningThreshold = 80, criticalThreshold = 90,
+    warningThreshold = unit === "W" ? 0.8 : 80, criticalThreshold = unit === "W" ? 0.9 : 90,
   } = settings;
   // Time Machine keys saved with v1.2 used progress thresholds for dynamic colors.
   const colorMode = metric === "timemachine" && savedMode === "severity" ? "status" : savedMode;
@@ -60,12 +65,11 @@ export function colorSettings(metric: Metric, settings: Settings) {
   } else if (colors.some(color => typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color))) {
     error = "Choose a valid color for each swatch.";
   } else if (colorMode === "severity") {
-    const rate = isRate(metric);
-    if ([warningThreshold, criticalThreshold].some(n => !Number.isFinite(n) || n < 0 || (!rate && n > 100))) {
-      error = rate ? "Enter two non-negative rates in MB/s." : "Enter two percentages from 0 to 100.";
+    if ([warningThreshold, criticalThreshold].some(n => !Number.isFinite(n) || n < 0 || (unit === "%" && n > 100))) {
+      error = unit === "%" ? "Enter two percentages from 0 to 100." : `Enter two non-negative values in ${unit}.`;
     } else if (warningThreshold >= criticalThreshold) {
       error = "Warning must be lower than critical.";
     }
   }
-  return { colorMode, fixedColor, statusColors, normalColor, warningColor, criticalColor, warningThreshold, criticalThreshold, error };
+  return { colorMode, fixedColor, statusColors, normalColor, warningColor, criticalColor, warningThreshold, criticalThreshold, unit, error };
 }

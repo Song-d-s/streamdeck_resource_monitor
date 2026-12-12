@@ -15,7 +15,7 @@ const mac: MacCounters = require("./macos.node");
 type Source = {
   metric: Metric;
   volume: string;
-  read: Reader;
+  read?: Reader;
   history: Sample[];
   status: Status | undefined;
   pending: boolean;
@@ -34,8 +34,21 @@ let timer: NodeJS.Timeout | undefined;
 
 function draw(display: Display) {
   const { action, source, settings } = display;
-  const values = source.history.map(point => typeof point === "number" ? point : point[settings.direction ?? "total"]);
-  const svg = renderKey(source.metric, settings, values, source.status);
+  let status = source.status;
+  const values: number[] = [];
+  for (const point of source.history) {
+    const value = typeof point === "number" ? point
+      : "all" in point ? point[settings.cores ?? "all"] : point[settings.direction ?? "total"];
+    if (typeof value === "number") {
+      values.push(value);
+      status = undefined;
+    } else {
+      // A missing or reset CPU group must not clear other groups' history.
+      values.length = 0;
+      status = value;
+    }
+  }
+  const svg = renderKey(source.metric, settings, values, status);
   if (svg === display.image) return;
   display.image = svg;
   action.setImage(`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`).catch(error => {
@@ -50,6 +63,7 @@ async function sample(source: Source) {
   if (source.metric === "timemachine") source.nextPoll = performance.now() + 5000;
   let value: Sample | Status;
   try {
+    source.read ??= makeReader(mac, source.metric, source.volume);
     value = await source.read();
   } catch (error) {
     if (source.status !== "error") streamDeck.logger.error(`Could not read ${source.metric}`, error);
@@ -76,7 +90,7 @@ function watch(metric: Metric, action: KeyAction<Settings>, settings: Settings) 
   const volume = metric === "volume" ? settings.volume ?? "/" : "/";
   const shared = Array.from(visible.values()).find(key => key.source.metric === metric && key.source.volume === volume);
   const source: Source = shared?.source ?? {
-    metric, volume, read: makeReader(mac, metric, volume), history: [], status: "waiting", pending: false,
+    metric, volume, history: [], status: "waiting", pending: false,
   };
   const display = { action, settings, source };
   visible.set(action.id, display);

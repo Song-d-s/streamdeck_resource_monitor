@@ -2,13 +2,58 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { build } from "plist";
 import { formatRate, renderKey } from "../src/key.ts";
-import { cpuPercent, makeReader, rates, timeMachineStatus } from "../src/metrics.ts";
+import { cpuPercent, cpuTicks, makeReader, rates, timeMachineStatus } from "../src/metrics.ts";
 
 test("CPU shows busy time during the interval, not since boot", () => {
   const baseline = { busy: 9000, idle: 1000 };
   assert.equal(cpuPercent(baseline, { busy: 9050, idle: 1150 }), 25);
   assert.equal(cpuPercent(baseline, baseline), "waiting");
   assert.equal(cpuPercent(baseline, { busy: 10, idle: 5 }), "waiting");
+});
+
+test("CPU groups use logical core IDs and their own busy and idle totals", () => {
+  const core = (user, idle) => ({ times: { user, idle, sys: 0, nice: 0, irq: 0 } });
+  const types = ["performance", "efficiency", "performance"];
+  const initial = [core(100, 300), core(300, 400), core(200, 300)];
+  const current = [core(160, 340), core(310, 490), core(220, 380)];
+  const before = cpuTicks(initial, types);
+  const after = cpuTicks(current, types);
+  assert.equal(cpuPercent(before.performance, after.performance), 40);
+  assert.equal(cpuPercent(before.efficiency, after.efficiency), 10);
+  assert.equal(cpuPercent(before.all, after.all), 30);
+
+  const unclassified = cpuTicks(current, []);
+  assert.equal(cpuPercent(before.all, unclassified.all), 30);
+  assert.equal(cpuPercent(before.efficiency, unclassified.efficiency), "unavailable");
+});
+
+test("unavailable accelerators are distinct from idle hardware", () => {
+  assert.equal(makeReader({ gpuPercent: () => 0 }, "gpu", "/")(), 0);
+  const missing = { gpuPercent: () => null, createAneEnergyReader: () => null };
+  for (const metric of ["gpu", "ane"]) {
+    const status = makeReader(missing, metric, "/")();
+    assert.equal(status, "unavailable");
+    assert.match(renderKey(metric, {}, [], status), />N\/A</);
+  }
+});
+
+test("Neural Engine power uses elapsed seconds and restarts after an energy counter reset", t => {
+  let now = 1000;
+  let joules = 200;
+  t.mock.method(performance, "now", () => now);
+  const read = makeReader({ createAneEnergyReader: () => () => joules }, "ane", "/");
+  assert.equal(read(), "waiting");
+  now += 2500;
+  joules += 3;
+  assert.equal(read(), 1.2);
+  now += 1000;
+  assert.equal(read(), 0);
+  now += 1000;
+  joules = 1;
+  assert.equal(read(), "waiting");
+  now += 1000;
+  joules = 1.5;
+  assert.equal(read(), 0.5);
 });
 
 test("rates account for elapsed time, hot-plugged devices and reset counters", () => {
@@ -79,6 +124,18 @@ test("rate labels stay compact across decimal unit boundaries", () => {
 function valueColor(svg) {
   return svg.match(/<g font-family="[^"]+"[^>]*fill="([^"]+)"/)?.[1];
 }
+
+test("Neural Engine keys scale to peak power but compare severity in unrounded watts", () => {
+  const settings = { colorMode: "severity", warningThreshold: 0.5, criticalThreshold: 1.25 };
+  const chart = renderKey("ane", settings, [3, 0.5001]);
+  assert.equal(chart.replace(/<[^>]+>|\s/g, ""), "ANE500mW");
+  assert.equal(valueColor(chart), "#ffdb45");
+  const column = renderKey("ane", { ...settings, view: "column" }, [2.5, 1.25]);
+  assert.equal(column.replace(/<[^>]+>|\s/g, ""), "ANE1.25W");
+  assert.equal(valueColor(column), "#ffdb45");
+  assert.match(column, /height="46.0"/);
+  assert.equal(valueColor(renderKey("ane", settings, [1.2501])), "#ff5555");
+});
 
 test("Time Machine uses each status color, including copying without an estimate", () => {
   const settings = {

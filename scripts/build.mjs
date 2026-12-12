@@ -17,7 +17,8 @@ execFileSync("xcrun", [
   "-arch", "arm64", "-arch", "x86_64", "-mmacosx-version-min=13.0",
   "-isystem", addon.include_dir, "-isystem", headers.include_dir, "-DNAPI_VERSION=8",
   "-bundle", "-undefined", "dynamic_lookup", "-framework", "IOKit", "-framework", "CoreFoundation",
-  "src/macos.cc", "-o", `${bin}/macos.node`,
+  "-fobjc-arc", "-framework", "Foundation", "-Wl,-weak-lIOReport",
+  "src/macos.cc", "src/ane.mm", "-o", `${bin}/macos.node`,
 ], { stdio: "inherit" });
 execFileSync("codesign", ["--force", "--sign", "-", "--timestamp=none", `${bin}/macos.node`]);
 
