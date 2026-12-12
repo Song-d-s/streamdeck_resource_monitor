@@ -22,7 +22,7 @@ export type Sample = number | Rates | CpuUsage | TopApp | Quality;
 type BackupPhase = "idle" | "preparing" | "copying" | "finishing" | "stopping";
 export const memoryLevels = ["normal", "warning", "critical"] as const;
 export const thermalLevels = ["nominal", "fair", "serious", "critical"] as const;
-export type Status = "waiting" | "unavailable" | "offline" | "error" | "off" | "timeout" | BackupPhase
+export type Status = "waiting" | "unavailable" | "offline" | "error" | "off" | "timeout" | "denied" | BackupPhase
   | (typeof memoryLevels)[number] | (typeof thermalLevels)[number];
 export type Reader = () => Sample | Status | Promise<Sample | Status>;
 
@@ -154,6 +154,37 @@ export function timeMachineStatus(xml: string): number | BackupPhase {
   return "copying";
 }
 
+export function backupAge(timestamp: string, now = Date.now()): number | "unavailable" {
+  const text = timestamp.trim();
+  if (!text) return "unavailable";
+  const parts = /^(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)(\d\d)$/.exec(text);
+  if (!parts) throw new Error("Invalid Time Machine backup timestamp");
+  const date = new Date(`${parts[1]}-${parts[2]}-${parts[3]}T${parts[4]}:${parts[5]}:${parts[6]}`);
+  if (!Number.isFinite(date.getTime()) || date.getDate() !== Number(parts[3]) || date.getTime() > now) {
+    throw new Error("Invalid Time Machine backup date");
+  }
+  return (now - date.getTime()) / 3_600_000;
+}
+
+async function latestBackup(): Promise<number | "unavailable" | "denied"> {
+  try {
+    const { stdout } = await execFileAsync("/usr/bin/tmutil", ["latestbackup", "-t"], {
+      timeout: 10000, env: { LC_ALL: "C" },
+    });
+    return backupAge(stdout);
+  } catch (error) {
+    if (!(error instanceof Error) || !("stderr" in error)) throw error;
+    const message = String(error.stderr);
+    if (("code" in error && error.code === 80) || /full disk access|not permitted|permission denied|privileges|requires root/i.test(message)) {
+      return "denied";
+    }
+    if (/no backups|no (backup )?destinations|unable to locate machine directory|no machine directory|not mounted/i.test(message)) {
+      return "unavailable";
+    }
+    throw error;
+  }
+}
+
 export function pingTime(stdout: string): number {
   const match = stdout.match(/min\/avg\/max\/stddev = [\d.]+\/(\d+(?:\.\d+)?)\//);
   if (!match) throw new Error("Missing round-trip time in ping output");
@@ -252,6 +283,8 @@ export function makeReader(mac: MacCounters, metric: SourceMetric, target: strin
       if (target === "cloudflare") return qualityReader(() => ping("1.1.1.1"));
       if (target === "google") return qualityReader(() => ping("8.8.8.8"));
       throw new Error("Unknown Internet Quality target");
+    case "backupage":
+      return latestBackup;
     case "timemachine":
       return async () => {
         const { stdout } = await execFileAsync("/usr/bin/tmutil", ["status", "-X"], { timeout: 4000 });

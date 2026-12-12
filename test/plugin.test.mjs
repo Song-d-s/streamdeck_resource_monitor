@@ -31,6 +31,7 @@ test("holding a settings key opens its specific pane, not a backup or disk opera
     ["internet", "com.apple.Network-Settings.extension"],
     ["volume", "com.apple.settings.Storage"],
     ["timemachine", "com.apple.Time-Machine-Settings.extension"],
+    ["backupage", "com.apple.Time-Machine-Settings.extension"],
   ]) {
     const opened = [];
     const release = beginPress(metric, target => opened.push(target.args));
@@ -113,6 +114,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     internet: [{}, /^PINGOFF$/],
     volume: [{}, /^STARTUP\d+%$/],
     "volume-missing": [{ volume: "/Volumes/NoSuchTestMount" }, /OFFLINE$/],
+    backupage: [{}, /^LASTTM(?:NOACCESS|N\/A|(?:&lt;)?[\dhmd]+AGO)$/],
     timemachine: [{}, /^BACKUP(IDLE|PREPARING|(?:\d+%)?COPYING|FINISHING|STOPPING)$/],
   };
   for (const [id, [settings]] of Object.entries(keys)) send("willAppear", id, settings);

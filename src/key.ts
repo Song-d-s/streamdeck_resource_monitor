@@ -19,6 +19,7 @@ const paths = {
   internet: "M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2q-8 10 0 20 8-10 0-20",
   volume: "M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0",
   timemachine: "M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2",
+  backupage: "M5 3h14M5 21h14M7 3v4l10 10v4M17 3v4L7 17v4M9 7h6",
 };
 
 function glyph(name: keyof typeof paths, color: string): string {
@@ -41,6 +42,7 @@ function caption(metric: Metric, { cores = "all", tileLabel, direction = "total"
     case "pressure": return "MEMORY";
     case "thermal": return "THERMAL";
     case "timemachine": return "BACKUP";
+    case "backupage": return "LAST TM";
     case "disk": return { total: "DISK", input: "READ", output: "WRITE" }[direction];
     case "network": return { total: "NET", input: "DOWN", output: "UP" }[direction];
     case "internet": return { latency: "PING", jitter: "JITTER", loss: "LOSS" }[quality];
@@ -181,6 +183,15 @@ function pressureStatus(levels: readonly string[], status: Status | undefined, c
     <text x="72" y="93" font-size="${Math.min(27, Math.floor(178 / label.length))}">${label}</text>${bars}`;
 }
 
+function ageLabel(hours: number, color: string) {
+  const minutes = Math.floor(hours * 60);
+  const text = minutes < 1 ? "&lt;1m" : minutes < 60 ? `${minutes}m`
+    : hours < 24 ? `${Math.floor(hours)}h ${minutes % 60}m`
+    : `${Math.floor(hours / 24)}d ${Math.floor(hours % 24)}h`;
+  return `<text x="72" y="87" font-size="${textSize(text, 126, 40)}">${text}</text>
+    <text x="72" y="120" font-size="22" fill="${color}">AGO</text>`;
+}
+
 function backupProgress(value: number | undefined, status: Status | undefined, color: string): string {
   if (status || value === undefined) {
     const phase = status && status !== "waiting" ? status.toUpperCase() : "--";
@@ -219,10 +230,14 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
   const color = highlight ?? defaultColors[metric];
 
   let body: string;
-  if (status === "off" || status === "timeout") {
+  if (status === "denied") {
+    body = `<text x="72" y="84" font-size="20">NO ACCESS</text>`;
+  } else if (status === "off" || status === "timeout") {
     body = `<text x="72" y="94" font-size="22">${status === "off" ? "OFF" : "NO REPLY"}</text>`;
   } else if (status === "offline" || status === "error" || status === "unavailable") {
     body = `<text x="72" y="94" font-size="25">${status === "unavailable" ? "N/A" : status.toUpperCase()}</text>`;
+  } else if (metric === "backupage") {
+    body = value === undefined ? `<text x="72" y="94" font-size="40">--</text>` : ageLabel(value, color);
   } else if (metric === "topcpu") {
     body = typeof latest === "object" && "app" in latest
       ? chartValue(latest.percent < 1 ? "&lt;1" : number, "%", color) + appName(latest.app, color)
