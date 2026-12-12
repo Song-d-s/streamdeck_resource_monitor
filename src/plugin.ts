@@ -19,6 +19,7 @@ type Source = {
   history: Sample[];
   status: Status | undefined;
   pending: boolean;
+  nextPoll?: number;
 };
 
 type Display = {
@@ -44,9 +45,9 @@ function draw(display: Display) {
 }
 
 async function sample(source: Source) {
-  // A slow volume must not block other keys or queue up filesystem requests.
   if (source.pending) return;
   source.pending = true;
+  if (source.metric === "timemachine") source.nextPoll = performance.now() + 5000;
   let value: Sample | Status;
   try {
     value = await source.read();
@@ -63,7 +64,8 @@ async function sample(source: Source) {
   } else {
     source.status = undefined;
     source.history.push(value);
-    if (source.history.length > historyLength) source.history.shift();
+    const limit = source.metric === "timemachine" ? 1 : historyLength;
+    if (source.history.length > limit) source.history.shift();
   }
   for (const display of visible.values()) {
     if (display.source === source) draw(display);
@@ -81,7 +83,10 @@ function watch(metric: Metric, action: KeyAction<Settings>, settings: Settings) 
   draw(display);
   if (!shared) void sample(source);
   timer ??= setInterval(() => {
-    for (const active of new Set(Array.from(visible.values(), key => key.source))) void sample(active);
+    const now = performance.now();
+    for (const active of new Set(Array.from(visible.values(), key => key.source))) {
+      if (active.nextPoll === undefined || now >= active.nextPoll) void sample(active);
+    }
   }, 1000).unref();
 }
 
@@ -114,6 +119,10 @@ class ResourceAction extends SingletonAction<Settings> {
   override async onKeyDown({ action }: KeyDownEvent<Settings>) {
     const display = visible.get(action.id);
     if (!display) return;
+    if (this.metric === "timemachine") {
+      delete display.image;
+      return sample(display.source);
+    }
     const view = display.settings.view === "column" ? "chart" : "column";
     const settings: Settings = { ...display.settings, view };
     await action.setSettings(settings);

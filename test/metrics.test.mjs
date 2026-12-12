@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { build } from "plist";
 import { formatRate, renderKey } from "../src/key.ts";
-import { cpuPercent, makeReader, rates } from "../src/metrics.ts";
+import { cpuPercent, makeReader, rates, timeMachineStatus } from "../src/metrics.ts";
 
 test("CPU shows busy time during the interval, not since boot", () => {
   const baseline = { busy: 9000, idle: 1000 };
@@ -30,6 +31,42 @@ test("a missing volume never falls back to the filesystem containing its mount p
   const svg = renderKey("volume", { volume: "/Volumes/A&B<1>" }, [], "offline");
   assert.match(svg, /A&amp;B&lt;1&gt;/);
   assert.match(svg, /OFFLINE/);
+});
+
+test("Time Machine shows phase changes instead of stale percentages", () => {
+  const session = { Running: true, Progress: { Percent: 0.5 } };
+  for (const [state, phase] of [
+    [{ Running: false }, "idle"],
+    [{ BackupPhase: "FindingChanges" }, "preparing"],
+    [{ BackupPhase: "ThinningPreBackup" }, "preparing"],
+    [{ BackupPhase: "ThinningPostBackup" }, "finishing"],
+    [{ BackupPhase: "Copying", Stopping: true }, "stopping"],
+  ]) {
+    const status = timeMachineStatus(build({ ...session, ...state }));
+    assert.equal(status, phase);
+    const svg = renderKey("timemachine", {}, [], status);
+    assert.ok(svg.includes(phase.toUpperCase()));
+    assert.doesNotMatch(svg, /%/);
+  }
+  assert.throws(() => timeMachineStatus(build({})), /running state/);
+});
+
+test("Time Machine uses the system estimate, not the raw byte ratio or phase weight", () => {
+  const session = { Running: true, BackupPhase: "Copying", FractionOfProgressBar: 0.9 };
+  const percent = timeMachineStatus(build({
+    ...session, Progress: { Percent: 0.5, bytes: 1, totalBytes: 100 },
+  }));
+  assert.equal(percent, 50);
+  const svg = renderKey("timemachine", {}, [percent]);
+  assert.match(svg, />50%</);
+  const widths = [...svg.matchAll(/<rect [^>]*width="([\d.]+)"/g)].map(match => Number(match[1]));
+  assert.equal(widths.at(-1), widths.at(-2) / 2);
+  assert.equal(timeMachineStatus(build({ ...session, Percent: "0.25" })), 25);
+  assert.equal(timeMachineStatus(build({ ...session, Progress: { Percent: 0 } })), 0);
+  assert.equal(timeMachineStatus(build({ ...session, Percent: -1 })), "copying");
+  assert.equal(timeMachineStatus(build(session)), "copying");
+  assert.doesNotMatch(renderKey("timemachine", {}, [99.9]), /100%/);
+  assert.match(renderKey("timemachine", {}, [100]), /100%/);
 });
 
 test("rate labels stay compact across decimal unit boundaries", () => {

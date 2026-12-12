@@ -1,4 +1,4 @@
-export const metrics = ["cpu", "memory", "disk", "network", "volume"] as const;
+export const metrics = ["cpu", "memory", "disk", "network", "volume", "timemachine"] as const;
 export type Metric = (typeof metrics)[number];
 export type Settings = {
   view?: "chart" | "column";
@@ -19,6 +19,7 @@ export const defaultColors: Record<Metric, string> = {
   disk: "#ffbb60",
   network: "#59e6a6",
   volume: "#ff8ea8",
+  timemachine: "#75bcff",
 };
 
 export function isRate(metric: Metric): boolean {

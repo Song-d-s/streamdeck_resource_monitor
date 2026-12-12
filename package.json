@@ -1,6 +1,6 @@
 {
   "name": "streamdeck-resource-monitor",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +12,8 @@
     "package": "npm run build && streamdeck pack com.tedchamb.resource-monitor.sdPlugin --no-update-check --output dist --force"
   },
   "dependencies": {
-    "@elgato/streamdeck": "^3.0.7"
+    "@elgato/streamdeck": "^3.0.7",
+    "plist": "^5.1.2"
   },
   "devDependencies": {
     "@elgato/cli": "^1.10.6",
