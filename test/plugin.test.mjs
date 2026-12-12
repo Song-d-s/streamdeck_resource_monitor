@@ -48,7 +48,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     for (;;) {
       const { value: [data] } = await messages.next();
       const message = JSON.parse(data);
-      if (message.event === event && (!context || message.context === context)) return message;
+      if ((!event || message.event === event) && (!context || message.context === context)) return message;
     }
   }
   function send(event, context, settings = {}) {
@@ -66,6 +66,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     "network-up": [{ direction: "output", view: "column" }, /^UP[\d.]+[kMGT]?B\/s$/],
     volume: [{}, /^STARTUP\d+%$/],
     "volume-missing": [{ volume: "/Volumes/NoSuchTestMount" }, /OFFLINE$/],
+    timemachine: [{}, /^BACKUP(IDLE|PREPARING|(?:\d+%)?COPYING|FINISHING|STOPPING)$/],
   };
   for (const [id, [settings]] of Object.entries(keys)) send("willAppear", id, settings);
   const waiting = new Set(Object.keys(keys));
@@ -78,6 +79,10 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     if (message.context === "network-up") assert.doesNotMatch(svg, /#39baff/);
     waiting.delete(message.context);
   }
+
+  send("keyDown", "timemachine");
+  const refreshed = image(await next(undefined, "timemachine"));
+  assert.match(refreshed.replace(/<[^>]+>|\s/g, ""), keys.timemachine[1]);
 
   send("keyDown", "network");
   assert.deepEqual((await next("setSettings", "network")).payload, { ...keys.network[0], view: "column" });

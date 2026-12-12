@@ -4,8 +4,8 @@
   "Name": "Mac Resource Monitor",
   "Category": "Mac Resource Monitor",
   "Author": "tedchamb",
-  "Description": "Live CPU, memory, disk, network and volume charts for macOS. Press any key to switch between history and a single column.",
-  "Version": "1.1.0.0",
+  "Description": "Live CPU, memory, disk, network and volume charts plus Time Machine backup status and progress for macOS.",
+  "Version": "1.2.0.0",
   "Icon": "imgs/plugin",
   "CategoryIcon": "imgs/category",
   "CodePath": "bin/plugin.js",
@@ -115,6 +115,25 @@
       "States": [
         {
           "Image": "imgs/volume-key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.tedchamb.resource-monitor.timemachine",
+      "Name": "Time Machine",
+      "Tooltip": "Shows the current backup phase and percentage complete. Press to refresh without starting or stopping a backup.",
+      "Icon": "imgs/timemachine",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableCaching": true,
+      "SupportedInMultiActions": false,
+      "SupportedInKeyLogicActions": false,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/timemachine-key",
           "ShowTitle": false
         }
       ]

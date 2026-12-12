@@ -1,14 +1,20 @@
+import { execFile } from "node:child_process";
 import { statfs } from "node:fs/promises";
 import { cpus, totalmem } from "node:os";
+import { promisify } from "node:util";
+import { parse } from "plist";
 import type { Metric } from "./settings.ts";
+
+const execFileAsync = promisify(execFile);
 
 type Bytes = { input: number; output: number };
 type Counters = Record<string, Bytes>;
 type Rates = Bytes & { total: number };
 type Ticks = { busy: number; idle: number };
 export type Sample = number | Rates;
-export type Status = "waiting" | "offline" | "error";
-export type Reader = () => Sample | Status | Promise<number | "offline">;
+type BackupPhase = "idle" | "preparing" | "copying" | "finishing" | "stopping";
+export type Status = "waiting" | "offline" | "error" | BackupPhase;
+export type Reader = () => Sample | Status | Promise<Sample | Status>;
 
 export type MacCounters = {
   memoryUsed(): number;
@@ -59,6 +65,38 @@ function delta<T>(read: () => T, compare: (a: T, b: T, seconds: number) => Sampl
   };
 }
 
+export function timeMachineStatus(xml: string): number | BackupPhase {
+  const session = parse(xml);
+  if (!session || typeof session !== "object" || !("Running" in session)) {
+    throw new Error("Missing Time Machine running state");
+  }
+  const { Running, Stopping, BackupPhase, Progress, Percent } = session;
+  if (Running === false || Running === 0) return "idle";
+  if (Running !== true && Running !== 1) throw new Error("Invalid Time Machine running state");
+  if (Stopping === true || Stopping === 1 || BackupPhase === "Stopping") return "stopping";
+
+  switch (BackupPhase) {
+    case "Finishing":
+    case "Finalizing":
+    case "ThinningPostBackup":
+    case "UnmountingBackupVol":
+    case "UnmountingBackupVolume":
+      return "finishing";
+    case "Copying":
+      break;
+    default:
+      return "preparing";
+  }
+
+  // Older versions put Percent at the top level. Byte counts need not track this estimate.
+  const nested = Progress && typeof Progress === "object" && "Percent" in Progress ? Progress.Percent : undefined;
+  for (const field of [nested, Percent]) {
+    const fraction = typeof field === "string" && field.trim() ? Number(field) : field;
+    if (typeof fraction === "number" && fraction >= 0 && fraction <= 1) return 100 * fraction;
+  }
+  return "copying";
+}
+
 export function makeReader(mac: MacCounters, metric: Metric, volume: string): Reader {
   switch (metric) {
     case "cpu":
@@ -69,6 +107,11 @@ export function makeReader(mac: MacCounters, metric: Metric, volume: string): Re
       return delta(mac.disk, rates);
     case "network":
       return delta(mac.network, rates);
+    case "timemachine":
+      return async () => {
+        const { stdout } = await execFileAsync("/usr/bin/tmutil", ["status", "-X"], { timeout: 4000 });
+        return timeMachineStatus(stdout);
+      };
     case "volume":
       return async () => {
         if (!mac.mounts().includes(volume)) return "offline";

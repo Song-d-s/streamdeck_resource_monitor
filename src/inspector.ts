@@ -43,6 +43,10 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     document.querySelector("button")!.onclick = () => {
       socket.send(JSON.stringify({ action, context: uuid, event: "sendToPlugin", payload: { request: "volumes" } }));
     };
+  } else if (metric === "timemachine") {
+    document.querySelector<HTMLElement>("#display")!.hidden = true;
+    document.querySelector("#press")!.textContent = "Press to refresh status. This never starts or stops a backup.";
+    document.querySelector("#scale")!.textContent = "Color thresholds use the percentage copied.";
   }
 
   const updateColors = (palette = colorSettings(metric, settings)) => {

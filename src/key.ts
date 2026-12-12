@@ -10,6 +10,7 @@ const paths = {
   disk: "M2 14l4-10h12l4 10v6H2z M2 14h20M6 17h1m3 0h1",
   network: "M7 20V4M2 9l5-5 5 5M17 4v16m-5-5 5 5 5-5",
   volume: "M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0",
+  timemachine: "M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2",
 };
 
 function glyph(name: keyof typeof paths, color: string): string {
@@ -24,6 +25,7 @@ function caption(metric: Metric, { direction = "total", volume = "/" }: Settings
   switch (metric) {
     case "cpu": return "CPU";
     case "memory": return "RAM";
+    case "timemachine": return "BACKUP";
     case "disk": return { total: "DISK", input: "READ", output: "WRITE" }[direction];
     case "network": return { total: "NET", input: "DOWN", output: "UP" }[direction];
     case "volume": {
@@ -75,6 +77,19 @@ function chartValue(number: string, unit: string, color: string): string {
     <text x="${75 + 10 * digits}" y="69" font-size="20" fill="${color}">${unit}</text>`;
 }
 
+function backupProgress(value: number | undefined, status: Status | undefined, color: string): string {
+  if (status || value === undefined) {
+    const phase = status && status !== "waiting" ? status.toUpperCase() : "--";
+    const size = Math.min(40, Math.floor(185 / phase.length));
+    return `<text x="72" y="94" font-size="${size}">${phase}</text>`;
+  }
+  const percent = value < 100 ? Math.min(99, Math.round(value)) : 100;
+  return `${chartValue(String(percent), "%", color)}
+    <text x="72" y="101" font-size="21" fill="${color}">COPYING</text>
+    <rect x="10" y="115" width="124" height="16" rx="5" fill="#25354a"/>
+    <rect x="10" y="115" width="${(124 * value / 100).toFixed(2)}" height="16" rx="5" fill="${color}"/>`;
+}
+
 export function renderKey(metric: Metric, settings: Settings, values: number[], status?: Status): string {
   const label = caption(metric, settings);
   const labelWidth = Array.from(label).reduce((width, ch) => width + (ch > "~" || "MW".includes(ch) ? 1 : 0.75), 0);
@@ -101,6 +116,8 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
   let body: string;
   if (status === "offline" || status === "error") {
     body = `<text x="72" y="94" font-size="25">${status === "offline" ? "OFFLINE" : "ERROR"}</text>`;
+  } else if (metric === "timemachine") {
+    body = backupProgress(value, status, color);
   } else if (settings.view === "column") {
     const size = rate || number.length === 3 ? 34 : 43;
     body = `${column((value ?? 0) / scale, color)}

@@ -1,8 +1,8 @@
 # Mac Resource Monitor
 
-One Elgato Stream Deck plugin with five independent macOS resource keys.
-**Press a key** to switch it between a scrolling 60-second chart and a single
-vertical column. Each key remembers its own view.
+One Elgato Stream Deck plugin with five macOS resource meters and a Time Machine
+status key. **Press a meter** to switch it between a scrolling 60-second chart
+and a single vertical column. Each meter remembers its own view.
 
 ![CPU, memory, disk, network and startup volume with sample values, as time charts above and columns below](preview.png)
 
@@ -25,6 +25,7 @@ monitoring service or Node.js installation is needed to use it.
 | Disk Activity | Aggregate block storage throughput | Read + write, read, or write |
 | Network Activity | Wi-Fi and Ethernet throughput | Download + upload, download, or upload |
 | Volume Usage | Percentage of capacity used | Startup disk or a mounted volume |
+| Time Machine | Current backup phase and percentage complete | Press to refresh |
 
 Percentages use a fixed 0-100% scale. Rates use decimal bytes per second
 (`1 MB/s = 1,000,000 B/s`). Both rate views scale to the highest reading in
@@ -36,6 +37,20 @@ another volume. Selections use mount paths; an unmounted selection shows
 `OFFLINE` until it returns. `--` means the first interval is still being
 measured. If you see `ERROR`, check the key's settings and the plugin logs.
 
+## Time Machine
+
+Drag **Time Machine** onto a key to monitor backups automatically. The key
+shows **Idle** between backups, **Preparing** while macOS finds changes, and
+**Copying** with a percentage and progress bar when Time Machine has an estimate.
+It also shows **Finishing** or **Stopping** before returning to **Idle**.
+
+![Time Machine key showing idle, preparing, copying at 56 percent, and finishing](time-machine-preview.png)
+
+Visible Time Machine keys share one read-only `tmutil status -X` check about
+every five seconds. **Press the key to refresh immediately.** This never
+starts, stops or reschedules a backup. When no percentage is available, the
+key shows the phase alone instead of guessing from the byte counts.
+
 ## Key colors
 
 Select a key in Stream Deck and choose **Color**. **Default** keeps the original
@@ -45,7 +60,7 @@ latest reading, even when an older peak is still visible in the time chart.
 
 ![CPU keys in both views: normal green, warning yellow, critical red and a fixed purple](color-preview.png)
 
-| Level | CPU, memory and volume | Disk and network |
+| Level | CPU, memory, volume and backup progress | Disk and network |
 | --- | --- | --- |
 | Normal (green) | Up to 80% | Up to 80 MB/s |
 | Warning (yellow) | Above 80% through 90% | Above 80 through 90 MB/s |
@@ -75,9 +90,10 @@ It does not require a physical deck or modify your Stream Deck profiles.
 
 ## How readings work
 
-Visible keys share one sampling timer, updated once per second. Keys monitoring
-the same resource share their data, including separate upload and download keys.
-Sampling stops when the last key disappears. All readings stay on the Mac.
+Visible keys share one sampling timer. Resource meters update once per second.
+Keys monitoring the same resource share their data, including separate upload
+and download keys. Sampling stops when the last key disappears. All readings
+stay on the Mac.
 
 - CPU and throughput are differences between successive counters. Disk and
   network rates are calculated per device before summing, so a newly connected
