@@ -1,7 +1,6 @@
+import { chartIntervals } from "./history.ts";
 import { memoryLevels, thermalLevels, type CoreLoad, type Sample, type Status } from "./metrics.ts";
 import { colorSettings, defaultColors, isPressure, isRate, type Metric, type Settings } from "./settings.ts";
-
-export const historyLength = 60;
 
 const paths = {
   category: "M2 14h5l3-10 4 16 3-10h5",
@@ -76,16 +75,17 @@ function formatValue(metric: Metric, value: number | undefined, settings: Settin
   return [String(Math.round(value)), "%"];
 }
 
-function chart(values: number[], scale: number, color: string, marker = "#ffffff"): string {
+function chart(values: (number | undefined)[], scale: number, color: string, marker = "#ffffff"): string {
   const grid = `<path d="M10 82H134V134H10Z M10 95H134M10 108H134M10 121H134 M41 82V134M72 82V134M103 82V134"
     fill="none" stroke="#26384e" stroke-width="1.6"/>`;
   if (!values.length) return grid;
 
   const y = (value: number) => (134 - 52 * value / scale).toFixed(1);
-  const x = (i: number) => (134 - 124 * (values.length - 1 - i) / (historyLength - 1)).toFixed(1);
-  const line = values.map((v, i) => `${x(i)} ${y(v)}`).join(" L");
+  const x = (i: number) => (134 - 124 * (values.length - 1 - i) / chartIntervals).toFixed(1);
+  const first = values.findIndex(v => v !== undefined);
+  const line = values.flatMap((v, i) => v === undefined ? [] : [`${x(i)} ${y(v)}`]).join(" L");
   return `${grid}
-    <path d="M${line} V134 H${x(0)} Z" fill="${color}" fill-opacity="0.25"/>
+    <path d="M${line} V134 H${x(first)} Z" fill="${color}" fill-opacity="0.25"/>
     <path d="M${line}" fill="none" stroke="${color}" stroke-width="3.6" stroke-linejoin="round"/>
     <circle cx="134" cy="${y(values.at(-1)!)}" r="4" fill="${marker}"/>`;
 }
@@ -205,14 +205,14 @@ function backupProgress(value: number | undefined, status: Status | undefined, c
     <rect x="10" y="115" width="${(124 * value / 100).toFixed(2)}" height="16" rx="5" fill="${color}"/>`;
 }
 
-export function renderKey(metric: Metric, settings: Settings, values: number[], status?: Status, latest?: Sample): string {
+export function renderKey(metric: Metric, settings: Settings, values: (number | undefined)[], status?: Status, latest?: Sample): string {
   const label = caption(metric, settings);
   const escaped = escapeText(label);
   const rate = isRate(metric);
   const palette = colorSettings(metric, settings);
   const scaled = palette.unit !== "%";
   const minimum = rate ? 1000 : palette.unit === "ms" ? (settings.quality === "jitter" ? 20 : 100) : 1;
-  const scale = scaled ? Math.max(minimum, ...values) : 100;
+  const scale = scaled ? values.reduce<number>((max, value) => Math.max(max, value ?? 0), minimum) : 100;
   const value = values.at(-1);
   const [number, unit] = formatValue(metric, value, settings);
 

@@ -2,7 +2,7 @@
 
 One Elgato Stream Deck plugin with macOS resource meters and status keys.
 **Tap a chart** to switch to a single vertical column, or tap again to
-return to 60 seconds of history. **Hold a key** to open its Mac shortcut.
+return to its history. **Hold a key** to open its Mac shortcut.
 
 ![CPU, memory, disk, network and startup volume with sample values, as time charts above and columns below](preview.png)
 
@@ -44,9 +44,15 @@ System Settings instead: **Network Activity** and **Internet Quality** open Netw
 opens Storage, and **Time Machine** and **Backup Age** open Time Machine. Holding a key won't
 also switch its view or trigger its tap action. Taps take effect on release.
 
+Choose **History** on any chart or column key for **1** (default), **5**,
+**15** or **60 minutes**. Keys can share one reading but use different windows.
+The line shows peaks in 60 time intervals plus the latest sample. The number
+and column height use the live reading. History accumulates while a source
+is visible; switching windows doesn't restart sampling.
+
 Percentages use a fixed 0-100% scale. Rates use decimal bytes per second
 (`1 MB/s = 1,000,000 B/s`). Both rate views scale to the highest reading in
-the last minute, with a minimum scale of 1 kB/s. A full rate column means a
+the selected window, with a minimum scale of 1 kB/s. A full rate column means a
 recent peak, not that the drive or network is saturated.
 
 **Volume Usage** defaults to the startup disk. Click **Refresh** after mounting
@@ -82,7 +88,7 @@ means no CPU time advanced. No command arguments are read.
 
 **GPU Usage** shows the busiest GPU reporting device utilization, not individual
 GPU cores. **Neural Engine Power** shows power, not a utilization percentage.
-Its scale follows the highest power over the last 60 seconds, with a minimum
+Its scale follows the highest power over the selected window, with a minimum
 of 1 W. A full column indicates a recent peak, not maximum capacity.
 
 These keys don't require administrator access. A reading of `N/A` means the

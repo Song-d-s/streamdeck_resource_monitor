@@ -109,7 +109,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     pressure: [{}, /^MEMORYPRESSURE(?:NORMAL|WARNING|CRITICAL)$|^MEMORYN\/A$/],
     thermal: [{}, /^THERMALPRESSURE(?:NOMINAL|FAIR|SERIOUS|CRITICAL)$/],
     disk: [{}, /^DISK[\d.]+[kMGT]?B\/s$/],
-    network: [{ direction: "input", colorMode: "fixed", fixedColor: "#39baff" }, /^DOWN[\d.]+[kMGT]?B\/s$/],
+    network: [{ direction: "input", historyMinutes: 15, colorMode: "fixed", fixedColor: "#39baff" }, /^DOWN[\d.]+[kMGT]?B\/s$/],
     "network-up": [{ direction: "output", view: "column" }, /^UP[\d.]+[kMGT]?B\/s$/],
     internet: [{}, /^PINGOFF$/],
     volume: [{}, /^STARTUP\d+%$/],

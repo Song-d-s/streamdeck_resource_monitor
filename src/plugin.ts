@@ -8,7 +8,8 @@ import streamDeck, {
   type WillAppearEvent,
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
-import { historyLength, renderKey } from "./key.ts";
+import { historyWindow, record, type HistoryEntry } from "./history.ts";
+import { renderKey } from "./key.ts";
 import { makeReader, type MacCounters, type Reader, type Sample, type Status } from "./metrics.ts";
 import { metrics, refreshOnPress, type Metric, type Settings, type SourceMetric } from "./settings.ts";
 import { beginPress } from "./shortcuts.ts";
@@ -19,7 +20,8 @@ type Source = {
   metric: SourceMetric;
   target: string;
   read?: Reader;
-  history: Sample[];
+  history: HistoryEntry[];
+  latest?: Sample;
   status: Status | undefined;
   pending: boolean;
   nextPoll?: number;
@@ -39,23 +41,8 @@ let timer: NodeJS.Timeout | undefined;
 
 function draw(display: Display) {
   const { action, source, settings } = display;
-  let status = source.status;
-  const values: number[] = [];
-  for (const point of source.history) {
-    const value = typeof point === "number" ? point
-      : "app" in point ? point.percent
-      : "latency" in point ? point[settings.quality ?? "latency"]
-      : "all" in point ? point[settings.cores ?? "all"] : point[settings.direction ?? "total"];
-    if (typeof value === "number") {
-      values.push(value);
-      status = undefined;
-    } else {
-      // A gap in one reading must not clear the other readings on this source.
-      values.length = 0;
-      status = value;
-    }
-  }
-  const svg = renderKey(display.metric, settings, values, status, source.history.at(-1));
+  const { values, status } = historyWindow(source.history, settings);
+  const svg = renderKey(display.metric, settings, values, source.status ?? status, source.latest);
   if (svg === display.image) return;
   display.image = svg;
   action.setImage(`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`).catch(error => {
@@ -82,12 +69,13 @@ async function sample(source: Source) {
 
   if (typeof value === "string") {
     source.status = value;
+    delete source.latest;
     source.history.length = 0;
   } else {
     source.status = undefined;
-    source.history.push(value);
-    const limit = refreshOnPress(source.metric) ? 1 : historyLength;
-    if (source.history.length > limit) source.history.shift();
+    source.latest = value;
+    if (refreshOnPress(source.metric)) source.history.length = 0;
+    record(source.history, value, performance.now());
   }
   for (const display of visible.values()) {
     if (display.source === source) draw(display);
