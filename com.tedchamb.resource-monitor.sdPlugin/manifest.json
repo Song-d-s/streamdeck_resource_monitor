@@ -4,8 +4,8 @@
   "Name": "Mac Resource Monitor",
   "Category": "Mac Resource Monitor",
   "Author": "tedchamb",
-  "Description": "Live processor, memory, swap, disk, network, fan and thermal readings plus Time Machine progress and backup age for macOS.",
-  "Version": "1.15.0.0",
+  "Description": "Live processor, memory, swap, disk, network, fan and thermal readings plus Time Machine status and progress for macOS.",
+  "Version": "1.16.0.0",
   "Icon": "imgs/plugin",
   "CategoryIcon": "imgs/category",
   "CodePath": "bin/plugin.js",
@@ -286,25 +286,6 @@
       "States": [
         {
           "Image": "imgs/volume-key",
-          "ShowTitle": false
-        }
-      ]
-    },
-    {
-      "UUID": "com.tedchamb.resource-monitor.backupage",
-      "Name": "Backup Age",
-      "Tooltip": "Time since the most recent completed Time Machine backup. Press to refresh.",
-      "Icon": "imgs/backupage",
-      "Controllers": [
-        "Keypad"
-      ],
-      "DisableCaching": true,
-      "SupportedInMultiActions": false,
-      "SupportedInKeyLogicActions": false,
-      "UserTitleEnabled": false,
-      "States": [
-        {
-          "Image": "imgs/backupage-key",
           "ShowTitle": false
         }
       ]

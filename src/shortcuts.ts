@@ -10,7 +10,6 @@ export function shortcut(metric: Metric) {
     case "volume":
       return { label: "Storage settings", args: ["x-apple.systempreferences:com.apple.settings.Storage"] };
     case "timemachine":
-    case "backupage":
       return { label: "Time Machine settings", args: ["x-apple.systempreferences:com.apple.Time-Machine-Settings.extension"] };
     default:
       return { label: "Activity Monitor", args: ["-b", "com.apple.ActivityMonitor"] };
