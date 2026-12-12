@@ -13,7 +13,9 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <cerrno>
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -36,6 +38,85 @@ static Napi::Value MemoryUsed(const Napi::CallbackInfo &info) {
     // Anonymous non-purgeable pages, wired pages and the physical compressor footprint.
     double app = std::max(0.0, double(vm.internal_page_count) - vm.purgeable_count);
     return Napi::Number::New(info.Env(), (app + vm.wire_count + vm.compressor_page_count) * vm_kernel_page_size);
+}
+
+namespace smc {
+    // AppleSMC user-client layout. Only the key-info and read-bytes operations are used.
+    struct FanMessage {
+        uint32_t key;
+        uint8_t reserved[24];
+        uint32_t size;
+        uint32_t type;
+        uint8_t attributes[4];
+        uint8_t result;
+        uint8_t status;
+        uint8_t command;
+        uint8_t unused[5];
+        uint8_t bytes[32];
+    };
+    static_assert(sizeof(FanMessage) == 80 && offsetof(FanMessage, bytes) == 48);
+
+    static constexpr uint32_t FourCC(const char *code) {
+        return uint32_t(code[0]) << 24 | uint32_t(code[1]) << 16 | uint32_t(code[2]) << 8 | uint32_t(code[3]);
+    }
+
+    static bool ReadFanValue(io_connect_t connection, const char *key, FanMessage &value) {
+        FanMessage request{};
+        request.key = FourCC(key);
+        auto read = [&](uint8_t command, FanMessage &reply) {
+            request.command = command;
+            size_t length = sizeof(reply);
+            return IOConnectCallStructMethod(connection, 2, &request, sizeof(request), &reply, &length) == KERN_SUCCESS &&
+                   length == sizeof(reply) && reply.result == 0;
+        };
+        FanMessage metadata{};
+        if (!read(9, metadata) || !metadata.size || metadata.size > sizeof(value.bytes)) return false;
+        request.size = metadata.size;
+        if (!read(5, value)) return false;
+        value.type = metadata.type;
+        value.size = metadata.size;
+        return true;
+    }
+
+    static double FanRpm(io_connect_t connection, unsigned index) {
+        char key[] = "F0Ac";
+        key[1] = char('0' + index);
+        FanMessage value{};
+        if (!ReadFanValue(connection, key, value)) return -1;
+        if (value.type == FourCC("flt ") && value.size == sizeof(float)) {
+            float speed;
+            std::memcpy(&speed, value.bytes, sizeof(speed));
+            if (std::isfinite(speed) && speed >= 0) return speed;
+        } else if (value.type == FourCC("fpe2") && value.size == 2) {
+            return (value.bytes[0] * 256 + value.bytes[1]) / 4.0;
+        }
+        return -1;
+    }
+
+    static Napi::Value FanSpeeds(const Napi::CallbackInfo &info) {
+        auto fans = Napi::Array::New(info.Env());
+        auto service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSMC"));
+        if (!service) return fans;
+        io_connect_t connection;
+        auto status = IOServiceOpen(service, mach_task_self(), 0, &connection);
+        IOObjectRelease(service);
+        if (status == kIOReturnNotPrivileged || status == kIOReturnNotPermitted || status == kIOReturnUnsupported) return fans;
+        if (status != KERN_SUCCESS) throw Napi::Error::New(info.Env(), mach_error_string(status));
+
+        FanMessage count{};
+        std::array<double, 10> speeds{};
+        unsigned n = 0;
+        if (ReadFanValue(connection, "FNum", count) && count.size == 1 && count.bytes[0] <= speeds.size()) {
+            n = count.bytes[0];
+            for (unsigned i = 0; i < n; ++i) speeds[i] = FanRpm(connection, i);
+        }
+        IOServiceClose(connection);
+        for (unsigned i = 0; i < n; ++i) {
+            if (speeds[i] < 0) fans.Set(i, info.Env().Null());
+            else fans.Set(i, speeds[i]);
+        }
+        return fans;
+    }
 }
 
 static Napi::Value SwapUsed(const Napi::CallbackInfo &info) {
@@ -237,6 +318,7 @@ static Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set("gpuPercent", Napi::Function::New(env, GpuPercent));
     exports.Set("createAneEnergyReader", Napi::Function::New(env, CreateAneEnergyReader));
     exports.Set("memoryUsed", Napi::Function::New(env, MemoryUsed));
+    exports.Set("fanSpeeds", Napi::Function::New(env, smc::FanSpeeds));
     exports.Set("swapUsed", Napi::Function::New(env, SwapUsed));
     exports.Set("memoryPressure", Napi::Function::New(env, MemoryPressure));
     exports.Set("thermalState", Napi::Function::New(env, ThermalState));

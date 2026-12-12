@@ -32,6 +32,7 @@ The installer includes the license and third-party notices.
 | Swap Usage | Disk space used for virtual memory | Chart or column |
 | Memory Pressure | macOS memory pressure level | Colors by status, press to refresh |
 | Thermal Pressure | System thermal state | Colors by status, press to refresh |
+| Fan Speed | Actual cooling fan speed in RPM | Fastest fan or an individual fan |
 | Disk Activity | Aggregate block storage throughput | Read + write, read, or write |
 | Network Activity | Wi-Fi and Ethernet throughput | Download + upload, download, or upload |
 | Internet Quality | Round-trip latency, jitter or packet loss | Choose a ping target and measurement |
@@ -119,6 +120,18 @@ or a measurement of CPU speed. Press to refresh, or choose **By status**
 to customize the four colors.
 
 ![Nominal, fair, serious and critical thermal pressure](thermal-preview.png)
+
+## Fan speed
+
+**Fan Speed** defaults to the fastest readable fan. Add the action more than
+once and select **Fan 1**, **Fan 2**, etc. to see each sensor separately.
+The key reads actual RPM from AppleSMC, never the target speed, and does not
+change fan controls. Stopped fans show `0 RPM`; fanless Macs and unavailable
+sensors show `N/A`.
+
+Charts and columns follow the recent peak, with a minimum scale of 5,000 RPM.
+The optional severity colors default to warning above 3,500 RPM and critical
+above 5,000 RPM. These are display settings, not hardware limits.
 
 ## Internet quality
 

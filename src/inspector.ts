@@ -4,7 +4,7 @@ import { holdMs, shortcut } from "./shortcuts.ts";
 type ActionInfo = { action: string; payload: { settings: Settings } };
 type Message =
   | { event: "didReceiveSettings"; payload: { settings: Settings } }
-  | { event: "sendToPropertyInspector"; payload: { volumes: string[] } | { error: string } };
+  | { event: "sendToPropertyInspector"; payload: { volumes: string[] } | { fanCount: number } | { error: string } };
 
 function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string, _info: string, actionInfo: string) {
   const { action, payload }: ActionInfo = JSON.parse(actionInfo);
@@ -22,6 +22,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   const direction = document.querySelector<HTMLSelectElement>("#direction")!;
   const probe = document.querySelector<HTMLSelectElement>("#probe")!;
   const quality = document.querySelector<HTMLSelectElement>("#quality")!;
+  const fan = document.querySelector<HTMLSelectElement>("#fan")!;
   const volume = document.querySelector<HTMLSelectElement>("#volume")!;
   const colorMode = document.querySelector<HTMLSelectElement>("#colorMode")!;
   const fixedColor = document.querySelector<HTMLInputElement>('input[name="fixedColor"]')!;
@@ -33,6 +34,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   const colorError = document.querySelector<HTMLElement>("#colorError")!;
   let settings = payload.settings;
   let mounts = ["/"];
+  let fanCount: number | undefined;
 
   document.querySelector("#hold")!.textContent = `Hold for ${holdMs / 1000} s to open ${shortcut(metric).label}.`;
   document.querySelector<HTMLElement>("#delay")!.hidden = metric === "backupage";
@@ -58,6 +60,9 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     document.querySelector("#scale")!.textContent = "Power, not utilization. Scale follows the selected history (minimum 1 W).";
   } else if (metric === "swap") {
     document.querySelector("#scale")!.textContent = "Swap in use. Scale follows the selected history (minimum 1 GiB).";
+  } else if (metric === "fan") {
+    document.querySelector<HTMLElement>("#cooling")!.hidden = false;
+    document.querySelector("#scale")!.textContent = "Read-only speed. Scale follows the selected history (minimum 5,000 RPM).";
   } else if (metric === "internet") {
     document.querySelector<HTMLElement>("#internet")!.hidden = false;
     document.querySelector("#scale")!.textContent = "Selecting a target sends one ping per second while visible. Jitter and loss use the last 60 attempts.";
@@ -141,6 +146,13 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     probe.value = settings.probe ?? "off";
     quality.value = settings.quality ?? "latency";
     updateColors();
+    if (metric === "fan") {
+      const selected = settings.fan ?? 0;
+      fan.replaceChildren(new Option(fanCount === 0 ? "No fan sensors" : "Fastest fan", "0"));
+      for (let i = 1; i <= (fanCount ?? 0); i++) fan.add(new Option(`Fan ${i}`, String(i)));
+      if (selected > (fanCount ?? 0)) fan.add(new Option(`Fan ${selected} (unavailable)`, String(selected)));
+      fan.value = String(selected);
+    }
     if (metric !== "volume") return;
     const selected = settings.volume ?? "/";
     volume.replaceChildren();
@@ -170,13 +182,15 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
         return;
       }
       error.textContent = "";
-      mounts = message.payload.volumes;
+      if ("fanCount" in message.payload) fanCount = message.payload.fanCount;
+      else mounts = message.payload.volumes;
     }
     update();
   };
   controls.onchange = ({ target }) => {
     if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement) {
       const next = { ...settings, [target.name]: target.value };
+      if (target === fan) next.fan = Number(fan.value);
       if (target === delay) {
         const seconds = alertDelays.find(value => value === Number(delay.value));
         if (seconds === undefined) {

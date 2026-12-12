@@ -264,6 +264,24 @@ test("memory pressure uses kernel levels, not RAM usage or percentage thresholds
   assert.throws(makeReader({ memoryPressure: () => 3 }, "pressure", "/"), /Unknown memory pressure/);
 });
 
+test("fan keys share RPM readings, distinguish stopped from missing, and never substitute another fan", () => {
+  const history = [];
+  const read = makeReader({ fanSpeeds: () => [0, 3850.75, null] }, "fan", "");
+  record(history, read(), 1000);
+  const key = fan => {
+    const settings = { fan, colorMode: "severity" };
+    const { values, status } = historyWindow(history, settings);
+    return renderKey("fan", settings, values, status);
+  };
+  assert.equal(key(0).replace(/<[^>]+>|\s/g, ""), "FAN3851RPM");
+  assert.equal(valueColor(key(0)), "#ffdb45");
+  assert.equal(key(1).replace(/<[^>]+>|\s/g, ""), "FAN10RPM");
+  assert.match(key(3), />N\/A</);
+  assert.match(key(4), />N\/A</);
+  record(history, makeReader({ fanSpeeds: () => [] }, "fan", "")(), 2000);
+  assert.match(key(0), />N\/A</);
+});
+
 test("thermal pressure distinguishes all four system states without inventing a temperature", () => {
   const settings = { seriousColor: "#f79922" };
   const expected = [["NOMINAL", "#59e68c"], ["FAIR", "#ffdb45"], ["SERIOUS", "#f79922"], ["CRITICAL", "#ff5555"]];

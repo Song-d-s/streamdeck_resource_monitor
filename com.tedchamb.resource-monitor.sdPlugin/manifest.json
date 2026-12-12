@@ -4,8 +4,8 @@
   "Name": "Mac Resource Monitor",
   "Category": "Mac Resource Monitor",
   "Author": "tedchamb",
-  "Description": "Live processor, memory, disk, network and volume meters plus memory pressure, thermal pressure and Time Machine status for macOS.",
-  "Version": "1.14.0.0",
+  "Description": "Live processor, memory, swap, disk, network, fan and thermal readings plus Time Machine progress and backup age for macOS.",
+  "Version": "1.15.0.0",
   "Icon": "imgs/plugin",
   "CategoryIcon": "imgs/category",
   "CodePath": "bin/plugin.js",
@@ -191,6 +191,25 @@
       "States": [
         {
           "Image": "imgs/thermal-key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.tedchamb.resource-monitor.fan",
+      "Name": "Fan Speed",
+      "Tooltip": "Actual RPM of the fastest fan or a selected fan on supported Macs. Read-only.",
+      "Icon": "imgs/fan",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableCaching": true,
+      "SupportedInMultiActions": false,
+      "SupportedInKeyLogicActions": false,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/fan-key",
           "ShowTitle": false
         }
       ]

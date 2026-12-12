@@ -108,6 +108,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     swap: [{}, /^SWAP(?:[\d.]+(?:[KMGT]i)?B|N\/A)$/],
     pressure: [{}, /^MEMORYPRESSURE(?:NORMAL|WARNING|CRITICAL)$|^MEMORYN\/A$/],
     thermal: [{}, /^THERMALPRESSURE(?:NOMINAL|FAIR|SERIOUS|CRITICAL)$/],
+    fan: [{}, /^FAN(?:\d+RPM|N\/A)$/],
     disk: [{}, /^DISK[\d.]+[kMGT]?B\/s$/],
     network: [{ direction: "input", historyMinutes: 15, colorMode: "fixed", fixedColor: "#39baff" }, /^DOWN[\d.]+[kMGT]?B\/s$/],
     "network-up": [{ direction: "output", view: "column" }, /^UP[\d.]+[kMGT]?B\/s$/],
@@ -156,6 +157,9 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
   assert.match(changed, /<circle/);
   assert.match(changed, /fill="#ff7820"/);
 
+  send("propertyInspectorDidAppear", "fan");
+  const count = (await next("sendToPropertyInspector", "fan")).payload.fanCount;
+  assert.ok(Number.isInteger(count) && count >= 0);
   send("propertyInspectorDidAppear", "volume");
   assert.ok((await next("sendToPropertyInspector", "volume")).payload.volumes.includes("/"));
   const exited = once(plugin, "exit", { signal });
