@@ -1,4 +1,4 @@
-import { memoryLevels, type Status } from "./metrics.ts";
+import { memoryLevels, type CoreLoad, type Sample, type Status } from "./metrics.ts";
 import { colorSettings, defaultColors, isRate, type Metric, type Settings } from "./settings.ts";
 
 export const historyLength = 60;
@@ -6,6 +6,7 @@ export const historyLength = 60;
 const paths = {
   category: "M2 14h5l3-10 4 16 3-10h5",
   cpu: "M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3",
+  heatmap: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   gpu: "M2 5h20v13H2z M6 18v3h9v-3M8 8a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7M15 10h3m-3 3h3",
   ane: "M5 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M5 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M19 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M5 8v8M7.5 6.5l9 4.5m0 2-9 4.5",
   memory: "M2 6h20v11H2z M6 10v3m4-3v3m4-3v3m4-3v3M5 17v2m4-2v2m6-2v2m4-2v2",
@@ -24,9 +25,10 @@ export function icon(name: keyof typeof paths, size: number): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24">${glyph(name, "#ffffff")}</svg>`;
 }
 
-function caption(metric: Metric, { cores = "all", direction = "total", volume = "/" }: Settings): string {
+function caption(metric: Metric, { cores = "all", tileLabel, direction = "total", volume = "/" }: Settings): string {
   switch (metric) {
     case "cpu": return { all: "CPU", performance: "P-CORES", efficiency: "E-CORES" }[cores];
+    case "heatmap": return tileLabel === "id" ? "CPU ID" : "CPU %";
     case "gpu": return "GPU";
     case "ane": return "ANE";
     case "memory": return "RAM";
@@ -82,6 +84,52 @@ function chartValue(number: string, unit: string, color: string): string {
     <text x="${75 + 10 * digits}" y="69" font-size="20" fill="${color}">${unit}</text>`;
 }
 
+type Palette = ReturnType<typeof colorSettings>;
+
+function severityColor(reading: number, palette: Palette) {
+  if (reading > palette.criticalThreshold) return palette.criticalColor;
+  if (reading > palette.warningThreshold) return palette.warningColor;
+  return palette.normalColor;
+}
+
+function heatmap(cores: CoreLoad[], showIds: boolean, palette: Palette): string {
+  const columns = Math.ceil(Math.sqrt(cores.length));
+  const groups = (["performance", "efficiency", undefined] as const).map(type => {
+    const members = cores.filter(core => core.group === type);
+    return { type, members, rows: Math.ceil(members.length / columns) };
+  }).filter(group => group.members.length);
+  const height = 98 / groups.reduce((sum, group) => sum + group.rows, 0);
+  const left = groups.some(group => group.type) ? 26 : 9;
+  let y = 38;
+  let svg = "";
+  for (const { type, members, rows } of groups) {
+    const count = Math.ceil(members.length / rows);
+    const width = (138 - left) / count;
+    const size = Math.min(18, (width - 4) / 1.9, height * 0.6);
+    if (type) {
+      svg += `<text x="13" y="${y + rows * height / 2 + 4}" font-size="16">${type === "performance" ? "P" : "E"}</text>`;
+    }
+    for (const [index, { id, usage }] of members.entries()) {
+      const x = left + index % count * width;
+      const top = y + Math.floor(index / count) * height;
+      const reading = typeof usage === "number" ? usage : undefined;
+      const color = reading === undefined ? "#25354a" : palette.colorMode === "fixed"
+        ? palette.fixedColor : severityColor(reading, palette);
+      const opacity = reading === undefined ? 1 : 0.3 + 0.7 * reading / 100;
+      const rgb = parseInt(color.slice(1), 16);
+      const brightness = 0.299 * (rgb >> 16) + 0.587 * ((rgb >> 8) & 255) + 0.114 * (rgb & 255);
+      svg += `<rect x="${x}" y="${top}" width="${width - 3}" height="${height - 3}" rx="3" fill="${color}" fill-opacity="${opacity.toFixed(2)}"/>`;
+      if (size >= 7) {
+        const text = showIds ? id : reading === undefined ? "--" : Math.round(reading);
+        svg += `<text x="${x + (width - 3) / 2}" y="${top + (height - 3) / 2 + size * 0.35}" font-size="${size}"
+          fill="${brightness * opacity > 125 ? "#0a1322" : "#ffffff"}">${text}</text>`;
+      }
+    }
+    y += rows * height;
+  }
+  return svg;
+}
+
 function pressureStatus(levels: readonly string[], status: Status | undefined, color: string): string {
   const level = levels.findIndex(name => name === status);
   const label = level < 0 ? "--" : status!.toUpperCase();
@@ -105,7 +153,7 @@ function backupProgress(value: number | undefined, status: Status | undefined, c
     <rect x="10" y="115" width="${(124 * value / 100).toFixed(2)}" height="16" rx="5" fill="${color}"/>`;
 }
 
-export function renderKey(metric: Metric, settings: Settings, values: number[], status?: Status): string {
+export function renderKey(metric: Metric, settings: Settings, values: number[], status?: Status, latest?: Sample): string {
   const label = caption(metric, settings);
   const labelWidth = Array.from(label).reduce((width, ch) => width + (ch > "~" || "MW".includes(ch) ? 1 : 0.75), 0);
   const escaped = label.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -125,17 +173,18 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
   } else if (palette.statusColors) {
     const phase = status ?? (value === undefined ? "waiting" : "copying");
     highlight = palette.statusColors[phase];
-  } else if (palette.colorMode === "severity" && value !== undefined && !status) {
-    const reading = rate ? value / 1_000_000 : value;
-    if (reading > palette.criticalThreshold) highlight = palette.criticalColor;
-    else if (reading > palette.warningThreshold) highlight = palette.warningColor;
-    else highlight = palette.normalColor;
+  } else if (palette.colorMode === "severity" && metric !== "heatmap" && value !== undefined && !status) {
+    highlight = severityColor(rate ? value / 1_000_000 : value, palette);
   }
   const color = highlight ?? defaultColors[metric];
 
   let body: string;
   if (status === "offline" || status === "error" || status === "unavailable") {
     body = `<text x="72" y="94" font-size="25">${status === "unavailable" ? "N/A" : status.toUpperCase()}</text>`;
+  } else if (metric === "heatmap") {
+    body = typeof latest === "object" && "cores" in latest
+      ? heatmap(latest.cores, settings.tileLabel === "id", palette)
+      : `<text x="72" y="94" font-size="40">--</text>`;
   } else if (metric === "pressure") {
     body = pressureStatus(memoryLevels, status, color);
   } else if (metric === "timemachine") {

@@ -21,6 +21,7 @@ monitoring service or Node.js installation is needed to use it.
 | Action | Reading | Key options |
 | --- | --- | --- |
 | CPU Usage | Non-idle time across the selected CPU cores | All, performance or efficiency cores |
+| CPU Heatmap | One tile for each logical CPU | Press to switch between usage and CPU IDs |
 | GPU Usage | GPU utilization | Chart or column |
 | Neural Engine Power | Average Apple Neural Engine power in mW or W | Chart or column |
 | Memory Usage | Estimated physical RAM in use, not memory pressure | Chart or column |
@@ -48,6 +49,15 @@ Engine. On Apple silicon, add two more CPU keys and set **Cores** to
 side. Each percentage measures busy time within that group.
 
 ![All CPU cores, performance cores, efficiency cores, GPU usage and Neural Engine power in both views](processor-preview.png)
+
+**CPU Heatmap** uses the same samples as CPU Usage. Brighter tiles mean more
+busy time. **By severity** applies the percentage thresholds to each tile
+independently. **P** and **E** mark performance and efficiency cores where
+macOS identifies them. Other Macs show an ungrouped grid. Press to switch
+the numbers from usage percentages to zero-based logical CPU IDs. Very
+dense grids omit numbers rather than overlap them.
+
+![CPU heatmap with eight performance cores and two efficiency cores, by usage and ID](heatmap-preview.png)
 
 **GPU Usage** shows the busiest GPU reporting device utilization, not individual
 GPU cores. **Neural Engine Power** shows power, not a utilization percentage.

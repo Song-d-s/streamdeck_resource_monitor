@@ -3,7 +3,7 @@ import { statfs } from "node:fs/promises";
 import { cpus, totalmem, type CpuInfo } from "node:os";
 import { promisify } from "node:util";
 import { parse } from "plist";
-import type { CoreGroup, Metric } from "./settings.ts";
+import type { CoreGroup, SourceMetric } from "./settings.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -12,7 +12,9 @@ type Counters = Record<string, Bytes>;
 type Rates = Bytes & { total: number };
 type Ticks = { busy: number; idle: number };
 type CoreTypes = (Exclude<CoreGroup, "all"> | undefined)[];
-type CpuUsage = Record<CoreGroup, number | "waiting" | "unavailable">;
+type Load = number | "waiting" | "unavailable";
+export type CoreLoad = { id: number; group: CoreTypes[number]; usage: Load };
+type CpuUsage = Record<CoreGroup, Load> & { cores: CoreLoad[] };
 export type Sample = number | Rates | CpuUsage;
 type BackupPhase = "idle" | "preparing" | "copying" | "finishing" | "stopping";
 export const memoryLevels = ["normal", "warning", "critical"] as const;
@@ -33,6 +35,7 @@ export type MacCounters = {
 export function cpuTicks(cores: CpuInfo[], types: CoreTypes) {
   if (!cores.length) throw new Error("No CPU counters available");
   const totals: Partial<Record<CoreGroup, Ticks>> = {};
+  const individual: Ticks[] = [];
   function add(group: CoreGroup, busy: number, idle: number) {
     const sum = totals[group] ??= { busy: 0, idle: 0 };
     sum.busy += busy;
@@ -40,19 +43,31 @@ export function cpuTicks(cores: CpuInfo[], types: CoreTypes) {
   }
   for (const [i, { times }] of cores.entries()) {
     const busy = times.user + times.nice + times.sys + times.irq;
+    individual.push({ busy, idle: times.idle });
     add("all", busy, times.idle);
     const type = types[i];
     if (type) add(type, busy, times.idle);
   }
-  return totals;
+  return { ...totals, individual };
 }
 
-export function cpuPercent(before: Ticks | undefined, after: Ticks | undefined): number | "waiting" | "unavailable" {
+export function cpuPercent(before: Ticks | undefined, after: Ticks | undefined): Load {
   if (!before || !after) return "unavailable";
   const busy = after.busy - before.busy;
   const idle = after.idle - before.idle;
   if (busy < 0 || idle < 0 || busy + idle === 0) return "waiting";
   return (100 * busy) / (busy + idle);
+}
+
+export function cpuUsage(before: ReturnType<typeof cpuTicks>, after: ReturnType<typeof cpuTicks>, types: CoreTypes): CpuUsage {
+  return {
+    all: cpuPercent(before.all, after.all),
+    performance: cpuPercent(before.performance, after.performance),
+    efficiency: cpuPercent(before.efficiency, after.efficiency),
+    cores: after.individual.map((ticks, id) => ({
+      id, group: types[id], usage: cpuPercent(before.individual[id], ticks),
+    })),
+  };
 }
 
 export function rates(before: Counters, after: Counters, seconds: number): Rates {
@@ -110,15 +125,11 @@ export function timeMachineStatus(xml: string): number | BackupPhase {
   return "copying";
 }
 
-export function makeReader(mac: MacCounters, metric: Metric, volume: string): Reader {
+export function makeReader(mac: MacCounters, metric: SourceMetric, volume: string): Reader {
   switch (metric) {
     case "cpu": {
       const types = mac.cpuCoreTypes();
-      return delta(() => cpuTicks(cpus(), types), (before, after) => ({
-        all: cpuPercent(before.all, after.all),
-        performance: cpuPercent(before.performance, after.performance),
-        efficiency: cpuPercent(before.efficiency, after.efficiency),
-      }));
+      return delta(() => cpuTicks(cpus(), types), (before, after) => cpuUsage(before, after, types));
     }
     case "gpu":
       return () => mac.gpuPercent() ?? "unavailable";

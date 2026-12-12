@@ -5,7 +5,7 @@
   "Category": "Mac Resource Monitor",
   "Author": "tedchamb",
   "Description": "Live CPU, GPU, Neural Engine, memory, disk, network and volume charts plus Time Machine backup status and progress for macOS.",
-  "Version": "1.5.0.0",
+  "Version": "1.6.0.0",
   "Icon": "imgs/plugin",
   "CategoryIcon": "imgs/category",
   "CodePath": "bin/plugin.js",
@@ -39,6 +39,25 @@
       "States": [
         {
           "Image": "imgs/cpu-key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.tedchamb.resource-monitor.heatmap",
+      "Name": "CPU Heatmap",
+      "Tooltip": "One tile per logical CPU, grouped by core type. Press to switch between usage and CPU IDs.",
+      "Icon": "imgs/heatmap",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableCaching": true,
+      "SupportedInMultiActions": false,
+      "SupportedInKeyLogicActions": false,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/heatmap-key",
           "ShowTitle": false
         }
       ]

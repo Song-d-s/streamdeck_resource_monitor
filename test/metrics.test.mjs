@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { build } from "plist";
 import { formatRate, renderKey } from "../src/key.ts";
-import { cpuPercent, cpuTicks, makeReader, rates, timeMachineStatus } from "../src/metrics.ts";
+import { cpuPercent, cpuTicks, cpuUsage, makeReader, rates, timeMachineStatus } from "../src/metrics.ts";
 
 test("CPU shows busy time during the interval, not since boot", () => {
   const baseline = { busy: 9000, idle: 1000 };
@@ -21,10 +21,26 @@ test("CPU groups use logical core IDs and their own busy and idle totals", () =>
   assert.equal(cpuPercent(before.performance, after.performance), 40);
   assert.equal(cpuPercent(before.efficiency, after.efficiency), 10);
   assert.equal(cpuPercent(before.all, after.all), 30);
+  assert.deepEqual(cpuUsage(before, after, types).cores.map(core => core.usage), [60, 10, 20]);
 
   const unclassified = cpuTicks(current, []);
   assert.equal(cpuPercent(before.all, unclassified.all), 30);
   assert.equal(cpuPercent(before.efficiency, unclassified.efficiency), "unavailable");
+});
+
+test("heatmap groups individual loads without changing logical IDs or coloring stalled cores as idle", () => {
+  const cores = [
+    { id: 0, group: "efficiency", usage: 91 }, { id: 1, group: "performance", usage: 80 },
+    { id: 2, group: "performance", usage: 90 }, { id: 3, group: "efficiency", usage: "waiting" },
+  ];
+  const render = settings => renderKey("heatmap", settings, [22], undefined, { cores });
+  const svg = render({});
+  const tiles = [...svg.matchAll(/<rect [^>]*rx="3" fill="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(tiles, ["#59e68c", "#ffdb45", "#ff5555", "#25354a"]);
+  assert.equal(svg.replace(/<[^>]+>|\s/g, ""), "CPU%P8090E91--");
+  assert.equal(render({ tileLabel: "id" }).replace(/<[^>]+>|\s/g, ""), "CPUIDP12E03");
+  const plain = renderKey("heatmap", {}, [], undefined, { cores: [{ id: 0, usage: 73 }] });
+  assert.equal(plain.replace(/<[^>]+>|\s/g, ""), "CPU%73");
 });
 
 test("unavailable accelerators are distinct from idle hardware", () => {

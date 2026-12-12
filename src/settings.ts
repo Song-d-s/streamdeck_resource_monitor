@@ -1,11 +1,13 @@
 import type { Status } from "./metrics.ts";
 
-export const metrics = ["cpu", "gpu", "ane", "memory", "pressure", "disk", "network", "volume", "timemachine"] as const;
+export const metrics = ["cpu", "heatmap", "gpu", "ane", "memory", "pressure", "disk", "network", "volume", "timemachine"] as const;
 export type Metric = (typeof metrics)[number];
+export type SourceMetric = Exclude<Metric, "heatmap">;
 export type CoreGroup = "all" | "performance" | "efficiency";
 export type Settings = {
   view?: "chart" | "column";
   cores?: CoreGroup;
+  tileLabel?: "usage" | "id";
   direction?: "total" | "input" | "output";
   volume?: string;
   colorMode?: "default" | "fixed" | "severity" | "status";
@@ -25,6 +27,7 @@ export type Settings = {
 
 export const defaultColors: Record<Metric, string> = {
   cpu: "#4fe1ee",
+  heatmap: "#4fe1ee",
   gpu: "#afe96a",
   ane: "#f593ef",
   memory: "#bc9aff",
@@ -52,7 +55,7 @@ export function colorSettings(metric: Metric, settings: Settings) {
   } = settings;
   // Time Machine keys saved with v1.2 used progress thresholds for dynamic colors.
   const colorMode = (isStatusKey(metric) && savedMode === "severity") || (metric === "pressure" && savedMode === "default")
-    ? "status" : savedMode;
+    ? "status" : metric === "heatmap" && savedMode === "default" ? "severity" : savedMode;
   const statusColors: Partial<Record<Status, string>> | undefined = colorMode !== "status" ? undefined
     : metric === "pressure" ? { normal: normalColor, warning: warningColor, critical: criticalColor }
     : metric === "timemachine" ? {

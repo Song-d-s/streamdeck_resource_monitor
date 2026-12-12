@@ -8,12 +8,12 @@ import streamDeck, {
 } from "@elgato/streamdeck";
 import { historyLength, renderKey } from "./key.ts";
 import { makeReader, type MacCounters, type Reader, type Sample, type Status } from "./metrics.ts";
-import { isStatusKey, metrics, type Metric, type Settings } from "./settings.ts";
+import { isStatusKey, metrics, type Metric, type Settings, type SourceMetric } from "./settings.ts";
 
 const mac: MacCounters = require("./macos.node");
 
 type Source = {
-  metric: Metric;
+  metric: SourceMetric;
   volume: string;
   read?: Reader;
   history: Sample[];
@@ -23,6 +23,7 @@ type Source = {
 };
 
 type Display = {
+  metric: Metric;
   action: KeyAction<Settings>;
   settings: Settings;
   source: Source;
@@ -48,7 +49,7 @@ function draw(display: Display) {
       status = value;
     }
   }
-  const svg = renderKey(source.metric, settings, values, status);
+  const svg = renderKey(display.metric, settings, values, status, source.history.at(-1));
   if (svg === display.image) return;
   display.image = svg;
   action.setImage(`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`).catch(error => {
@@ -87,12 +88,13 @@ async function sample(source: Source) {
 }
 
 function watch(metric: Metric, action: KeyAction<Settings>, settings: Settings) {
+  const sourceMetric = metric === "heatmap" ? "cpu" : metric;
   const volume = metric === "volume" ? settings.volume ?? "/" : "/";
-  const shared = Array.from(visible.values()).find(key => key.source.metric === metric && key.source.volume === volume);
+  const shared = Array.from(visible.values()).find(key => key.source.metric === sourceMetric && key.source.volume === volume);
   const source: Source = shared?.source ?? {
-    metric, volume, history: [], status: "waiting", pending: false,
+    metric: sourceMetric, volume, history: [], status: "waiting", pending: false,
   };
-  const display = { action, settings, source };
+  const display = { metric, action, settings, source };
   visible.set(action.id, display);
   draw(display);
   if (!shared) void sample(source);
@@ -137,8 +139,9 @@ class ResourceAction extends SingletonAction<Settings> {
       delete display.image;
       return sample(display.source);
     }
-    const view = display.settings.view === "column" ? "chart" : "column";
-    const settings: Settings = { ...display.settings, view };
+    const settings: Settings = { ...display.settings };
+    if (this.metric === "heatmap") settings.tileLabel = settings.tileLabel === "id" ? "usage" : "id";
+    else settings.view = settings.view === "column" ? "chart" : "column";
     await action.setSettings(settings);
     display.settings = settings;
     draw(display);
@@ -166,6 +169,6 @@ streamDeck.ui.onSendToPlugin<{ request: string }>(({ payload }) => {
 streamDeck.system.onSystemDidWakeUp(() => {
   const keys = [...visible.values()];
   visible.clear();
-  for (const key of keys) watch(key.source.metric, key.action, key.settings);
+  for (const key of keys) watch(key.metric, key.action, key.settings);
 });
 void streamDeck.connect();
