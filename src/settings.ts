@@ -1,6 +1,8 @@
 import type { Status } from "./metrics.ts";
 
-export const metrics = ["cpu", "heatmap", "gpu", "ane", "memory", "pressure", "thermal", "disk", "network", "volume", "timemachine"] as const;
+export const metrics = [
+  "cpu", "heatmap", "topcpu", "gpu", "ane", "memory", "pressure", "thermal", "disk", "network", "volume", "timemachine",
+] as const;
 export type Metric = (typeof metrics)[number];
 export type SourceMetric = Exclude<Metric, "heatmap">;
 export type CoreGroup = "all" | "performance" | "efficiency";
@@ -31,6 +33,7 @@ export type Settings = {
 export const defaultColors: Record<Metric, string> = {
   cpu: "#4fe1ee",
   heatmap: "#4fe1ee",
+  topcpu: "#6bcaff",
   gpu: "#afe96a",
   ane: "#f593ef",
   memory: "#bc9aff",
@@ -52,6 +55,10 @@ export function isPressure(metric: Metric): boolean {
 
 export function isStatusKey(metric: Metric): boolean {
   return metric === "timemachine" || isPressure(metric);
+}
+
+export function refreshOnPress(metric: Metric): boolean {
+  return isStatusKey(metric) || metric === "topcpu";
 }
 
 export function colorSettings(metric: Metric, settings: Settings) {

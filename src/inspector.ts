@@ -56,6 +56,10 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     document.querySelector("button")!.onclick = () => {
       socket.send(JSON.stringify({ action, context: uuid, event: "sendToPlugin", payload: { request: "volumes" } }));
     };
+  } else if (metric === "topcpu") {
+    document.querySelector<HTMLElement>("#display")!.hidden = true;
+    document.querySelector("#press")!.textContent = "Press to refresh the app using the most CPU.";
+    document.querySelector("#scale")!.textContent = "Share of total CPU capacity for your apps, including bundled helpers.";
   } else if (isStatusKey(metric)) {
     document.querySelector<HTMLElement>("#display")!.hidden = true;
     document.querySelector("#press")!.textContent = metric === "timemachine"

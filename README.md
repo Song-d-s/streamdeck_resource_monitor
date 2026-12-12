@@ -22,6 +22,7 @@ monitoring service or Node.js installation is needed to use it.
 | --- | --- | --- |
 | CPU Usage | Non-idle time across the selected CPU cores | All, performance or efficiency cores |
 | CPU Heatmap | One tile for each logical CPU | Press to switch between usage and CPU IDs |
+| Top CPU App | Busiest app and its share of total CPU capacity | Press to refresh |
 | GPU Usage | GPU utilization | Chart or column |
 | Neural Engine Power | Average Apple Neural Engine power in mW or W | Chart or column |
 | Memory Usage | Estimated physical RAM in use, not memory pressure | Chart or column |
@@ -59,6 +60,14 @@ the numbers from usage percentages to zero-based logical CPU IDs. Very
 dense grids omit numbers rather than overlap them.
 
 ![CPU heatmap with eight performance cores and two efficiency cores, by usage and ID](heatmap-preview.png)
+
+**Top CPU App** compares CPU time over the last sample interval for readable
+processes owned by your account. It groups helpers by the outer app bundle
+name and standalone processes by executable name. One fully busy core on a
+10-core Mac is **10%** here, not Activity Monitor's per-core 100%. `IDLE`
+means no CPU time advanced. No command arguments are read.
+
+![Top CPU App with sample single-line, wrapped and low-usage readings](topcpu-preview.png)
 
 **GPU Usage** shows the busiest GPU reporting device utilization, not individual
 GPU cores. **Neural Engine Power** shows power, not a utilization percentage.

@@ -63,6 +63,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     "cpu-performance": [{ cores: "performance" }, /^P-CORES(?:\d+%|N\/A)$/],
     "cpu-efficiency": [{ cores: "efficiency" }, /^E-CORES(?:\d+%|N\/A)$/],
     heatmap: [{}, /^CPU%(?:P|E|\d|--)*$/],
+    topcpu: [{}, /^TOPCPU(?:(?:\d+|&lt;1)%.+|IDLE)$/],
     gpu: [{}, /^GPU(?:\d+%|N\/A)$/],
     ane: [{ view: "column" }, /^ANE(?:[\d.]+m?W|N\/A)$/],
     memory: [{}, /^RAM\d+%$/],
@@ -80,7 +81,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
   while (waiting.size) {
     const message = await next("setImage");
     const svg = image(message);
-    if (svg.includes("--") && !(message.context === "heatmap" && svg.includes("fill-opacity="))) continue;
+    if (svg.includes(">--<") && !(message.context === "heatmap" && svg.includes("fill-opacity="))) continue;
     assert.match(svg.replace(/<[^>]+>|\s/g, ""), keys[message.context][1]);
     if (message.context === "network") assert.match(svg, /stroke="#39baff"/);
     if (message.context === "network-up") assert.doesNotMatch(svg, /#39baff/);

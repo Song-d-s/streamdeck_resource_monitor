@@ -3,17 +3,22 @@
 #include <CoreFoundation/CFNumber.h>
 #include <IOKit/IOKitLib.h>
 #include <IOKit/storage/IOBlockStorageDriver.h>
+#include <libproc.h>
 #include <mach/mach.h>
+#include <mach/mach_time.h>
 #include <net/if.h>
 #include <net/if_mib.h>
 #include <sys/mount.h>
 #include <sys/sysctl.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <vector>
 
 Napi::Value CreateAneEnergyReader(const Napi::CallbackInfo &info);
 Napi::Value ThermalState(const Napi::CallbackInfo &info);
@@ -84,6 +89,48 @@ static Napi::Value CpuCoreTypes(const Napi::CallbackInfo &info) {
     }
     IOObjectRelease(iterator);
     return types;
+}
+
+static Napi::Value ProcessTimes(const Napi::CallbackInfo &info) {
+    auto env = info.Env();
+    mach_timebase_info_data_t timebase;
+    auto status = mach_timebase_info(&timebase);
+    if (status != KERN_SUCCESS) throw Napi::Error::New(env, mach_error_string(status));
+    const double secondsPerTick = double(timebase.numer) / timebase.denom / 1e9;
+    const auto uid = geteuid();
+    int bytes = proc_listpids(PROC_UID_ONLY, uid, nullptr, 0);
+    if (bytes <= 0) throw Napi::Error::New(env, "Could not count user processes");
+    std::vector<pid_t> pids(bytes / sizeof(pid_t) + 32);
+    bytes = proc_listpids(PROC_UID_ONLY, uid, pids.data(), int(pids.size() * sizeof(pid_t)));
+    if (bytes <= 0) throw Napi::Error::New(env, "Could not list user processes");
+    pids.resize(bytes / sizeof(pid_t));
+
+    auto processes = Napi::Object::New(env);
+    for (auto pid : pids) {
+        proc_taskallinfo task{};
+        // Processes can exit or become inaccessible between enumeration and sampling.
+        if (pid <= 0 || proc_pidinfo(pid, PROC_PIDTASKALLINFO, 0, &task, sizeof(task)) != sizeof(task) ||
+            task.pbsd.pbi_uid != uid) continue;
+        const auto &bsd = task.pbsd;
+        std::string_view name(bsd.pbi_name, strnlen(bsd.pbi_name, sizeof(bsd.pbi_name)));
+        char path[PROC_PIDPATHINFO_MAXSIZE];
+        int length = proc_pidpath(pid, path, sizeof(path));
+        if (length > 0) {
+            // Group nested helper executables under the outer app without returning paths or arguments.
+            std::string_view executable(path, length);
+            auto bundle = executable.find(".app/Contents/");
+            auto prefix = executable.substr(0, bundle);
+            name = prefix.substr(prefix.rfind('/') + 1);
+        }
+        if (name.empty()) continue;
+        auto item = Napi::Object::New(env);
+        item.Set("name", Napi::String::New(env, name.data(), name.size()));
+        item.Set("seconds", (task.ptinfo.pti_total_user + task.ptinfo.pti_total_system) * secondsPerTick);
+        const auto start = bsd.pbi_start_tvsec * 1000000 + bsd.pbi_start_tvusec;
+        processes.Set(std::to_string(pid) + ":" + std::to_string(start), item);
+    }
+    if (processes.GetPropertyNames().Length() == 0) throw Napi::Error::New(env, "No readable user CPU counters");
+    return processes;
 }
 
 static Napi::Value GpuPercent(const Napi::CallbackInfo &info) {
@@ -175,6 +222,7 @@ static Napi::Value Mounts(const Napi::CallbackInfo &info) {
 
 static Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set("cpuCoreTypes", Napi::Function::New(env, CpuCoreTypes));
+    exports.Set("processTimes", Napi::Function::New(env, ProcessTimes));
     exports.Set("gpuPercent", Napi::Function::New(env, GpuPercent));
     exports.Set("createAneEnergyReader", Napi::Function::New(env, CreateAneEnergyReader));
     exports.Set("memoryUsed", Napi::Function::New(env, MemoryUsed));

@@ -7,6 +7,7 @@ const paths = {
   category: "M2 14h5l3-10 4 16 3-10h5",
   cpu: "M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3",
   heatmap: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  topcpu: "M3 20V10h6v10m0 0V4h6v16m0 0v-7h6v7H3",
   gpu: "M2 5h20v13H2z M6 18v3h9v-3M8 8a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7M15 10h3m-3 3h3",
   ane: "M5 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M5 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M19 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M5 8v8M7.5 6.5l9 4.5m0 2-9 4.5",
   memory: "M2 6h20v11H2z M6 10v3m4-3v3m4-3v3m4-3v3M5 17v2m4-2v2m6-2v2m4-2v2",
@@ -30,6 +31,7 @@ function caption(metric: Metric, { cores = "all", tileLabel, direction = "total"
   switch (metric) {
     case "cpu": return { all: "CPU", performance: "P-CORES", efficiency: "E-CORES" }[cores];
     case "heatmap": return tileLabel === "id" ? "CPU ID" : "CPU %";
+    case "topcpu": return "TOP CPU";
     case "gpu": return "GPU";
     case "ane": return "ANE";
     case "memory": return "RAM";
@@ -132,6 +134,27 @@ function heatmap(cores: CoreLoad[], showIds: boolean, palette: Palette): string 
   return svg;
 }
 
+function escapeText(text: string) {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+function textSize(text: string, available: number, maximum: number) {
+  const width = Array.from(text).reduce((sum, ch) => sum + (ch > "~" || "MW".includes(ch) ? 1 : 0.75), 0);
+  return Math.min(maximum, Math.floor(available / width));
+}
+
+function appName(name: string, color: string) {
+  const chars = Array.from(name.normalize().replace(/[\x00-\x1f]/g, " ").trim());
+  const split = chars.lastIndexOf(" ", 12);
+  const end = chars.length <= 12 ? chars.length : split > 0 && split >= chars.length - 13 ? split : 12;
+  const lines = [chars.slice(0, end).join(""), chars.slice(end).join("").trim()].filter(Boolean);
+  return lines.map((line, i) => {
+    const letters = Array.from(line);
+    const text = letters.length > 12 ? letters.slice(0, 9).join("") + "..." : line;
+    return `<text x="72" y="${lines.length === 1 ? 115 : 100 + i * 26}" font-size="${textSize(text, 124, 23)}" fill="${color}">${escapeText(text)}</text>`;
+  }).join("");
+}
+
 function pressureStatus(levels: readonly string[], status: Status | undefined, color: string): string {
   const level = levels.findIndex(name => name === status);
   const label = level < 0 ? "--" : status!.toUpperCase();
@@ -157,8 +180,7 @@ function backupProgress(value: number | undefined, status: Status | undefined, c
 
 export function renderKey(metric: Metric, settings: Settings, values: number[], status?: Status, latest?: Sample): string {
   const label = caption(metric, settings);
-  const labelWidth = Array.from(label).reduce((width, ch) => width + (ch > "~" || "MW".includes(ch) ? 1 : 0.75), 0);
-  const escaped = label.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const escaped = escapeText(label);
   const rate = isRate(metric);
   const scaled = rate || metric === "ane";
   const scale = scaled ? Math.max(rate ? 1000 : 1, ...values) : 100;
@@ -183,6 +205,10 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
   let body: string;
   if (status === "offline" || status === "error" || status === "unavailable") {
     body = `<text x="72" y="94" font-size="25">${status === "unavailable" ? "N/A" : status.toUpperCase()}</text>`;
+  } else if (metric === "topcpu") {
+    body = typeof latest === "object" && "app" in latest
+      ? chartValue(latest.percent < 1 ? "&lt;1" : number, "%", color) + appName(latest.app, color)
+      : `<text x="72" y="94" font-size="38">${status === "idle" ? "IDLE" : "--"}</text>`;
   } else if (metric === "heatmap") {
     body = typeof latest === "object" && "cores" in latest
       ? heatmap(latest.cores, settings.tileLabel === "id", palette)
@@ -204,7 +230,7 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
     <rect width="144" height="144" fill="#0a1322"/>
     <g transform="translate(10 7)">${glyph(metric, color)}</g>
     <g font-family="Helvetica" font-weight="bold" fill="${highlight ?? "#f6f9ff"}">
-      <text x="41" y="28" font-size="${Math.min(24, Math.floor(96 / labelWidth))}" fill="${color}">${escaped}</text>
+      <text x="41" y="28" font-size="${textSize(label, 96, 24)}" fill="${color}">${escaped}</text>
       <g text-anchor="middle">${body}</g>
     </g>
   </svg>`;
