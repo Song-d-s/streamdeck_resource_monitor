@@ -1,7 +1,8 @@
 import type { Status } from "./metrics.ts";
 
 export const metrics = [
-  "cpu", "heatmap", "topcpu", "gpu", "ane", "memory", "swap", "pressure", "thermal", "disk", "network", "volume", "timemachine",
+  "cpu", "heatmap", "topcpu", "gpu", "ane", "memory", "swap", "pressure", "thermal",
+  "disk", "network", "internet", "volume", "timemachine",
 ] as const;
 export type Metric = (typeof metrics)[number];
 export type SourceMetric = Exclude<Metric, "heatmap">;
@@ -11,6 +12,8 @@ export type Settings = {
   cores?: CoreGroup;
   tileLabel?: "usage" | "id";
   direction?: "total" | "input" | "output";
+  probe?: "off" | "cloudflare" | "google";
+  quality?: "latency" | "jitter" | "loss";
   volume?: string;
   colorMode?: "default" | "fixed" | "severity" | "status";
   fixedColor?: string;
@@ -42,6 +45,7 @@ export const defaultColors: Record<Metric, string> = {
   thermal: "#ffa45b",
   disk: "#ffbb60",
   network: "#59e6a6",
+  internet: "#5bc8ff",
   volume: "#ff8ea8",
   timemachine: "#75bcff",
 };
@@ -62,14 +66,19 @@ export function refreshOnPress(metric: Metric): boolean {
   return isStatusKey(metric) || metric === "topcpu";
 }
 
-function limits(metric: Metric) {
+function limits(metric: Metric, settings: Settings) {
+  if (metric === "internet") {
+    if (settings.quality === "loss") return { unit: "%", warning: 2, critical: 5 };
+    if (settings.quality === "jitter") return { unit: "ms", warning: 20, critical: 50 };
+    return { unit: "ms", warning: 100, critical: 200 };
+  }
   if (metric === "swap") return { unit: "GiB", warning: 1, critical: 4 };
   if (metric === "ane") return { unit: "W", warning: 0.8, critical: 0.9 };
   return { unit: isRate(metric) ? "MB/s" : "%", warning: 80, critical: 90 };
 }
 
 export function colorSettings(metric: Metric, settings: Settings) {
-  const { unit, warning, critical } = limits(metric);
+  const { unit, warning, critical } = limits(metric, settings);
   const {
     colorMode: savedMode = "default", fixedColor = defaultColors[metric],
     normalColor = "#59e68c", warningColor = "#ffdb45", criticalColor = "#ff5555",

@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { build } from "plist";
 import { formatRate, renderKey } from "../src/key.ts";
-import { cpuPercent, cpuTicks, cpuUsage, makeReader, rates, timeMachineStatus, topApp } from "../src/metrics.ts";
+import {
+  cpuPercent, cpuTicks, cpuUsage, makeReader, pingTime, qualityReader, rates, timeMachineStatus, topApp,
+} from "../src/metrics.ts";
 
 test("CPU shows busy time during the interval, not since boot", () => {
   const baseline = { busy: 9000, idle: 1000 };
@@ -107,6 +109,27 @@ test("rates account for elapsed time, hot-plugged devices and reset counters", (
     added: { input: 10000, output: 10000 },
   };
   assert.deepEqual(rates(before, after, 2.5), { input: 300, output: 100, total: 400 });
+});
+
+test("Internet Quality stays off unless a supported destination is selected", () => {
+  assert.equal(makeReader({}, "internet", "off")(), "off");
+  assert.throws(() => makeReader({}, "internet", "arbitrary"), /Unknown Internet Quality target/);
+  assert.equal(pingTime("round-trip min/avg/max/stddev = 18.236/18.236/18.236/0.000 ms"), 18.236);
+  assert.throws(() => pingTime("no statistics"), /Missing round-trip/);
+});
+
+test("Internet Quality reports loss over 60 attempts and never treats missed replies as zero latency", async () => {
+  const probes = [10, 30, null, 40, 50];
+  const read = qualityReader(async () => probes.length ? probes.shift() : 50);
+  assert.deepEqual(await read(), { latency: 10, jitter: "waiting", loss: 0 });
+  assert.deepEqual(await read(), { latency: 30, jitter: 20, loss: 0 });
+  assert.deepEqual(await read(), { latency: "timeout", jitter: "timeout", loss: 100 / 3 });
+  await read();
+  assert.deepEqual(await read(), { latency: 50, jitter: 15, loss: 20 });
+  for (let i = 0; i < 57; i++) await read();
+  assert.deepEqual(await read(), { latency: 50, jitter: 10 / 59, loss: 0 });
+  assert.match(renderKey("internet", {}, [], "timeout"), /NO REPLY/);
+  assert.match(renderKey("internet", { quality: "loss" }, [100 / 60]), />1\.7%</);
 });
 
 test("a missing volume never falls back to the filesystem containing its mount point", async () => {

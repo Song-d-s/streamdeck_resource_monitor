@@ -17,7 +17,7 @@ const mac: MacCounters = require("./macos.node");
 
 type Source = {
   metric: SourceMetric;
-  volume: string;
+  target: string;
   read?: Reader;
   history: Sample[];
   status: Status | undefined;
@@ -44,12 +44,13 @@ function draw(display: Display) {
   for (const point of source.history) {
     const value = typeof point === "number" ? point
       : "app" in point ? point.percent
+      : "latency" in point ? point[settings.quality ?? "latency"]
       : "all" in point ? point[settings.cores ?? "all"] : point[settings.direction ?? "total"];
     if (typeof value === "number") {
       values.push(value);
       status = undefined;
     } else {
-      // A missing or reset CPU group must not clear other groups' history.
+      // A gap in one reading must not clear the other readings on this source.
       values.length = 0;
       status = value;
     }
@@ -69,7 +70,7 @@ async function sample(source: Source) {
   if (source.metric === "timemachine") source.nextPoll = performance.now() + 5000;
   let value: Sample | Status;
   try {
-    source.read ??= makeReader(mac, source.metric, source.volume);
+    source.read ??= makeReader(mac, source.metric, source.target);
     value = await source.read();
   } catch (error) {
     if (source.status !== "error") streamDeck.logger.error(`Could not read ${source.metric}`, error);
@@ -95,10 +96,10 @@ async function sample(source: Source) {
 function watch(metric: Metric, action: KeyAction<Settings>, settings: Settings) {
   visible.get(action.id)?.endPress?.();
   const sourceMetric = metric === "heatmap" ? "cpu" : metric;
-  const volume = metric === "volume" ? settings.volume ?? "/" : "/";
-  const shared = Array.from(visible.values()).find(key => key.source.metric === sourceMetric && key.source.volume === volume);
+  const target = metric === "volume" ? settings.volume ?? "/" : metric === "internet" ? settings.probe ?? "off" : "";
+  const shared = Array.from(visible.values()).find(key => key.source.metric === sourceMetric && key.source.target === target);
   const source: Source = shared?.source ?? {
-    metric: sourceMetric, volume, history: [], status: "waiting", pending: false,
+    metric: sourceMetric, target, history: [], status: "waiting", pending: false,
   };
   const display = { metric, action, settings, source };
   visible.set(action.id, display);

@@ -34,11 +34,12 @@ The installer includes the license and third-party notices.
 | Thermal Pressure | System thermal state | Colors by status, press to refresh |
 | Disk Activity | Aggregate block storage throughput | Read + write, read, or write |
 | Network Activity | Wi-Fi and Ethernet throughput | Download + upload, download, or upload |
+| Internet Quality | Round-trip latency, jitter or packet loss | Choose a ping target and measurement |
 | Volume Usage | Percentage of capacity used | Startup disk or a mounted volume |
 | Time Machine | Current backup phase and percentage complete | Colors by status, press to refresh |
 
-**Hold for 0.7 seconds** to open **Activity Monitor**. Three keys open
-System Settings instead: **Network Activity** opens Network, **Volume Usage**
+**Hold for 0.7 seconds** to open **Activity Monitor**. Some keys open
+System Settings instead: **Network Activity** and **Internet Quality** open Network, **Volume Usage**
 opens Storage, and **Time Machine** opens Time Machine. Holding a key won't
 also switch its view or trigger its tap action. Taps take effect on release.
 
@@ -111,6 +112,22 @@ or a measurement of CPU speed. Press to refresh, or choose **By status**
 to customize the four colors.
 
 ![Nominal, fair, serious and critical thermal pressure](thermal-preview.png)
+
+## Internet quality
+
+**Internet Quality** starts **Off** and sends no traffic until you select
+Cloudflare (`1.1.1.1`) or Google (`8.8.8.8`) as the **Ping target**. Visible
+keys sharing a target send one ICMP echo request per second together. The
+target can see your public IP address. No resource readings are sent.
+
+Add the action multiple times to compare **Latency** (latest round trip in ms),
+**Jitter** (mean absolute difference between consecutive replies in ms) and
+**Packet loss** (percentage of attempts without a reply). Jitter and loss use
+the last 60 attempts. `NO REPLY` means no response within one second; some
+networks block ICMP even when other traffic works.
+
+Changing **Measure** resets the warning and critical limits to their defaults:
+100/200 ms for latency, 20/50 ms for jitter, and 2/5% for loss.
 
 ## Time Machine
 
