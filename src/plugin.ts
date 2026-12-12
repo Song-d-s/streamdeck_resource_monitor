@@ -68,6 +68,7 @@ async function sample(source: Source) {
   if (source.pending) return;
   source.pending = true;
   if (source.metric === "timemachine") source.nextPoll = performance.now() + 5000;
+  if (source.metric === "backupage") source.nextPoll = performance.now() + 60000;
   let value: Sample | Status;
   try {
     source.read ??= makeReader(mac, source.metric, source.target);

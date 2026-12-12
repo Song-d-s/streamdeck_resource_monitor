@@ -36,11 +36,12 @@ The installer includes the license and third-party notices.
 | Network Activity | Wi-Fi and Ethernet throughput | Download + upload, download, or upload |
 | Internet Quality | Round-trip latency, jitter or packet loss | Choose a ping target and measurement |
 | Volume Usage | Percentage of capacity used | Startup disk or a mounted volume |
+| Backup Age | Time since the latest completed Time Machine backup | Limits in hours, press to refresh |
 | Time Machine | Current backup phase and percentage complete | Colors by status, press to refresh |
 
 **Hold for 0.7 seconds** to open **Activity Monitor**. Some keys open
 System Settings instead: **Network Activity** and **Internet Quality** open Network, **Volume Usage**
-opens Storage, and **Time Machine** opens Time Machine. Holding a key won't
+opens Storage, and **Time Machine** and **Backup Age** open Time Machine. Holding a key won't
 also switch its view or trigger its tap action. Taps take effect on release.
 
 Percentages use a fixed 0-100% scale. Rates use decimal bytes per second
@@ -130,6 +131,14 @@ Changing **Measure** resets the warning and critical limits to their defaults:
 100/200 ms for latency, 20/50 ms for jitter, and 2/5% for loss.
 
 ## Time Machine
+
+**Backup Age** checks `tmutil latestbackup -t` once a minute while visible.
+It turns yellow after 24 hours and red after 48 hours by default. You can
+customize both limits in hours. Press for a fresh reading. `N/A` means no
+completed backup was found or the destination isn't available. `NO ACCESS`
+means macOS restricted backup history (which can require Full Disk Access).
+The plugin doesn't request elevation, mount a backup or count an idle phase
+as a successful backup.
 
 Drag **Time Machine** onto a key to monitor backups automatically. The key
 shows **Idle** between backups, **Preparing** while macOS finds changes, and
