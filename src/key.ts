@@ -1,3 +1,4 @@
+import { Alerts } from "./alerts.ts";
 import { chartIntervals } from "./history.ts";
 import { memoryLevels, thermalLevels, type CoreLoad, type Sample, type Status } from "./metrics.ts";
 import { colorSettings, defaultColors, isPressure, isRate, type Metric, type Settings } from "./settings.ts";
@@ -108,13 +109,7 @@ function chartValue(number: string, unit: string, color: string): string {
 
 type Palette = ReturnType<typeof colorSettings>;
 
-function severityColor(reading: number, palette: Palette) {
-  if (reading > palette.criticalThreshold) return palette.criticalColor;
-  if (reading > palette.warningThreshold) return palette.warningColor;
-  return palette.normalColor;
-}
-
-function heatmap(cores: CoreLoad[], showIds: boolean, palette: Palette): string {
+function heatmap(cores: CoreLoad[], showIds: boolean, palette: Palette, alerts: Alerts): string {
   const columns = Math.ceil(Math.sqrt(cores.length));
   const groups = (["performance", "efficiency", undefined] as const).map(type => {
     const members = cores.filter(core => core.group === type);
@@ -135,8 +130,9 @@ function heatmap(cores: CoreLoad[], showIds: boolean, palette: Palette): string 
       const x = left + index % count * width;
       const top = y + Math.floor(index / count) * height;
       const reading = typeof usage === "number" ? usage : undefined;
+      if (reading === undefined) alerts.reset(id);
       const color = reading === undefined ? "#25354a" : palette.colorMode === "fixed"
-        ? palette.fixedColor : severityColor(reading, palette);
+        ? palette.fixedColor : alerts.color(reading, palette, id);
       const opacity = reading === undefined ? 1 : 0.3 + 0.7 * reading / 100;
       const rgb = parseInt(color.slice(1), 16);
       const brightness = 0.299 * (rgb >> 16) + 0.587 * ((rgb >> 8) & 255) + 0.114 * (rgb & 255);
@@ -205,7 +201,7 @@ function backupProgress(value: number | undefined, status: Status | undefined, c
     <rect x="10" y="115" width="${(124 * value / 100).toFixed(2)}" height="16" rx="5" fill="${color}"/>`;
 }
 
-export function renderKey(metric: Metric, settings: Settings, values: (number | undefined)[], status?: Status, latest?: Sample): string {
+export function renderKey(metric: Metric, settings: Settings, values: (number | undefined)[], status?: Status, latest?: Sample, alerts = new Alerts()): string {
   const label = caption(metric, settings);
   const escaped = escapeText(label);
   const rate = isRate(metric);
@@ -225,7 +221,7 @@ export function renderKey(metric: Metric, settings: Settings, values: (number | 
     const phase = status ?? (value === undefined ? "waiting" : "copying");
     highlight = palette.statusColors[phase];
   } else if (palette.colorMode === "severity" && metric !== "heatmap" && value !== undefined && !status) {
-    highlight = severityColor(rate ? value / 1_000_000 : value, palette);
+    highlight = alerts.color(rate ? value / 1_000_000 : value, palette);
   }
   const color = highlight ?? defaultColors[metric];
 
@@ -244,7 +240,7 @@ export function renderKey(metric: Metric, settings: Settings, values: (number | 
       : `<text x="72" y="94" font-size="38">${status === "idle" ? "IDLE" : "--"}</text>`;
   } else if (metric === "heatmap") {
     body = typeof latest === "object" && "cores" in latest
-      ? heatmap(latest.cores, settings.tileLabel === "id", palette)
+      ? heatmap(latest.cores, settings.tileLabel === "id", palette, alerts)
       : `<text x="72" y="94" font-size="40">--</text>`;
   } else if (isPressure(metric)) {
     body = pressureStatus(metric === "thermal" ? thermalLevels : memoryLevels, status, color);
