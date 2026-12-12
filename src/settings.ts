@@ -1,7 +1,7 @@
 import type { Status } from "./metrics.ts";
 
 export const metrics = [
-  "cpu", "heatmap", "topcpu", "gpu", "ane", "memory", "pressure", "thermal", "disk", "network", "volume", "timemachine",
+  "cpu", "heatmap", "topcpu", "gpu", "ane", "memory", "swap", "pressure", "thermal", "disk", "network", "volume", "timemachine",
 ] as const;
 export type Metric = (typeof metrics)[number];
 export type SourceMetric = Exclude<Metric, "heatmap">;
@@ -37,6 +37,7 @@ export const defaultColors: Record<Metric, string> = {
   gpu: "#afe96a",
   ane: "#f593ef",
   memory: "#bc9aff",
+  swap: "#a3b7ff",
   pressure: "#59e68c",
   thermal: "#ffa45b",
   disk: "#ffbb60",
@@ -61,12 +62,18 @@ export function refreshOnPress(metric: Metric): boolean {
   return isStatusKey(metric) || metric === "topcpu";
 }
 
+function limits(metric: Metric) {
+  if (metric === "swap") return { unit: "GiB", warning: 1, critical: 4 };
+  if (metric === "ane") return { unit: "W", warning: 0.8, critical: 0.9 };
+  return { unit: isRate(metric) ? "MB/s" : "%", warning: 80, critical: 90 };
+}
+
 export function colorSettings(metric: Metric, settings: Settings) {
-  const unit = isRate(metric) ? "MB/s" : metric === "ane" ? "W" : "%";
+  const { unit, warning, critical } = limits(metric);
   const {
     colorMode: savedMode = "default", fixedColor = defaultColors[metric],
     normalColor = "#59e68c", warningColor = "#ffdb45", criticalColor = "#ff5555",
-    warningThreshold = unit === "W" ? 0.8 : 80, criticalThreshold = unit === "W" ? 0.9 : 90,
+    warningThreshold = warning, criticalThreshold = critical,
   } = settings;
   let colorMode = savedMode;
   if (savedMode === "default" && isPressure(metric)) colorMode = "status";

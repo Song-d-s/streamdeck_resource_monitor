@@ -31,6 +31,7 @@ export type MacCounters = {
   gpuPercent(): number | null;
   createAneEnergyReader(): (() => number) | null;
   memoryUsed(): number;
+  swapUsed(): number | null;
   memoryPressure(): number | null;
   thermalState(): number;
   disk(): Counters;
@@ -172,6 +173,11 @@ export function makeReader(mac: MacCounters, metric: SourceMetric, volume: strin
     }
     case "memory":
       return () => Math.min(100, (100 * mac.memoryUsed()) / totalmem());
+    case "swap":
+      return () => {
+        const bytes = mac.swapUsed();
+        return bytes === null ? "unavailable" : bytes / 1024 ** 3;
+      };
     case "pressure":
       return () => {
         // The kernel returns DISPATCH_MEMORYPRESSURE flags, not a percentage.

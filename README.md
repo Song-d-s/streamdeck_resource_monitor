@@ -29,6 +29,7 @@ The installer includes the license and third-party notices.
 | GPU Usage | GPU utilization | Chart or column |
 | Neural Engine Power | Average Apple Neural Engine power in mW or W | Chart or column |
 | Memory Usage | Estimated physical RAM in use, not memory pressure | Chart or column |
+| Swap Usage | Disk space used for virtual memory | Chart or column |
 | Memory Pressure | macOS memory pressure level | Colors by status, press to refresh |
 | Thermal Pressure | System thermal state | Colors by status, press to refresh |
 | Disk Activity | Aggregate block storage throughput | Read + write, read, or write |
@@ -86,7 +87,13 @@ These keys don't require administrator access. A reading of `N/A` means the
 Mac or macOS version doesn't expose a supported counter. This is different
 from an idle reading of `0%` or `0 mW`. Intel Macs can still use **All cores**.
 
-## Memory pressure
+## Swap usage and memory pressure
+
+**Swap Usage** shows the bytes macOS is using for swap, not the size of the
+allocated swap files. macOS can grow those files, so the chart and column
+scale to the recent peak with a minimum of 1 GiB. The default severity limits
+are above 1 GiB for warning and above 4 GiB for critical. A Mac using no swap
+shows `0 B`.
 
 **Memory Pressure** shows the system's own level: **Normal** (green),
 **Warning** (yellow) or **Critical** (red). The label and one to three lit
