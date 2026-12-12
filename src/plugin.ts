@@ -1,14 +1,17 @@
+import { execFile } from "node:child_process";
 import streamDeck, {
   SingletonAction,
   type DidReceiveSettingsEvent,
   type KeyAction,
   type KeyDownEvent,
+  type KeyUpEvent,
   type WillAppearEvent,
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
 import { historyLength, renderKey } from "./key.ts";
 import { makeReader, type MacCounters, type Reader, type Sample, type Status } from "./metrics.ts";
 import { metrics, refreshOnPress, type Metric, type Settings, type SourceMetric } from "./settings.ts";
+import { beginPress } from "./shortcuts.ts";
 
 const mac: MacCounters = require("./macos.node");
 
@@ -28,6 +31,7 @@ type Display = {
   settings: Settings;
   source: Source;
   image?: string;
+  endPress?: ReturnType<typeof beginPress>;
 };
 
 const visible = new Map<string, Display>();
@@ -89,6 +93,7 @@ async function sample(source: Source) {
 }
 
 function watch(metric: Metric, action: KeyAction<Settings>, settings: Settings) {
+  visible.get(action.id)?.endPress?.();
   const sourceMetric = metric === "heatmap" ? "cpu" : metric;
   const volume = metric === "volume" ? settings.volume ?? "/" : "/";
   const shared = Array.from(visible.values()).find(key => key.source.metric === sourceMetric && key.source.volume === volume);
@@ -122,6 +127,7 @@ class ResourceAction extends SingletonAction<Settings> {
   }
 
   override onWillDisappear({ action }: WillDisappearEvent<Settings>) {
+    visible.get(action.id)?.endPress?.();
     visible.delete(action.id);
     if (!visible.size) {
       clearInterval(timer);
@@ -133,9 +139,24 @@ class ResourceAction extends SingletonAction<Settings> {
     if (action.isKey() && visible.has(action.id)) watch(this.metric, action, payload.settings);
   }
 
-  override async onKeyDown({ action }: KeyDownEvent<Settings>) {
+  override onKeyDown({ action }: KeyDownEvent<Settings>) {
     const display = visible.get(action.id);
-    if (!display) return;
+    if (!display || display.endPress) return;
+    display.endPress = beginPress(this.metric, ({ label, args }) => {
+      execFile("/usr/bin/open", args, { timeout: 5000 }, error => {
+        if (!error) return;
+        streamDeck.logger.error(`Could not open ${label}`, error);
+        action.showAlert().catch(cause => streamDeck.logger.error("Could not display shortcut alert", cause));
+      });
+    });
+  }
+
+  override async onKeyUp({ action }: KeyUpEvent<Settings>) {
+    const display = visible.get(action.id);
+    if (!display?.endPress) return;
+    const press = display.endPress();
+    delete display.endPress;
+    if (press === "held") return;
     if (refreshOnPress(this.metric)) {
       delete display.image;
       return sample(display.source);
@@ -169,6 +190,7 @@ streamDeck.ui.onSendToPlugin<{ request: string }>(({ payload }) => {
 });
 streamDeck.system.onSystemDidWakeUp(() => {
   const keys = [...visible.values()];
+  for (const key of keys) key.endPress?.();
   visible.clear();
   for (const key of keys) watch(key.metric, key.action, key.settings);
 });

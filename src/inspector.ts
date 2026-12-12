@@ -1,4 +1,5 @@
 import { colorSettings, isPressure, isRate, isStatusKey, metrics, type Settings } from "./settings.ts";
+import { holdMs, shortcut } from "./shortcuts.ts";
 
 type ActionInfo = { action: string; payload: { settings: Settings } };
 type Message =
@@ -29,6 +30,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   let settings = payload.settings;
   let mounts = ["/"];
 
+  document.querySelector("#hold")!.textContent = `Hold for ${holdMs / 1000} s to open ${shortcut(metric).label}.`;
   if (isPressure(metric) || metric === "heatmap") colorMode.remove(0);
   colorMode.add(isStatusKey(metric) ? new Option("By status", "status") : new Option("By severity", "severity"));
   if (isRate(metric)) {

@@ -6,6 +6,38 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { WebSocketServer } from "ws";
+import { beginPress } from "../src/shortcuts.ts";
+
+test("independent taps and holds trigger one action per key at the 700 ms boundary", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const opened = [];
+  const open = target => opened.push(target.args);
+  const tap = beginPress("network", open);
+  const hold = beginPress("cpu", open);
+  t.mock.timers.tick(699);
+  assert.equal(tap(), "tap");
+  assert.deepEqual(opened, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(opened, [["-b", "com.apple.ActivityMonitor"]]);
+  t.mock.timers.tick(2000);
+  assert.equal(hold(), "held");
+  assert.equal(opened.length, 1);
+});
+
+test("holding a settings key opens its specific pane, not a backup or disk operation", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const [metric, pane] of [
+    ["network", "com.apple.Network-Settings.extension"],
+    ["volume", "com.apple.settings.Storage"],
+    ["timemachine", "com.apple.Time-Machine-Settings.extension"],
+  ]) {
+    const opened = [];
+    const release = beginPress(metric, target => opened.push(target.args));
+    t.mock.timers.tick(700);
+    assert.equal(release(), "held");
+    assert.deepEqual(opened, [[`x-apple.systempreferences:${pane}`]]);
+  }
+});
 
 function image(message) {
   assert.equal(message.event, "setImage");
@@ -56,6 +88,10 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     const payload = { controller: "Keypad", settings, coordinates: { column: 0, row: 0 }, isInMultiAction: false };
     socket.send(JSON.stringify({ event, action, context, device: "deck", payload }));
   }
+  function tap(context) {
+    send("keyDown", context);
+    send("keyUp", context);
+  }
 
   assert.equal((await next("registerPlugin")).uuid, "test");
   const keys = {
@@ -88,7 +124,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     waiting.delete(message.context);
   }
 
-  send("keyDown", "heatmap");
+  tap("heatmap");
   assert.deepEqual((await next("setSettings", "heatmap")).payload, { tileLabel: "id" });
   const map = image(await next("setImage", "heatmap"));
   assert.match(map, />CPU ID</);
@@ -97,14 +133,14 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
   send("didReceiveSettings", "cpu", { cores: "efficiency" });
   const switched = image(await next("setImage", "cpu"));
   assert.match(switched.replace(/<[^>]+>|\s/g, ""), keys["cpu-efficiency"][1]);
-  send("keyDown", "cpu");
+  tap("cpu");
   assert.deepEqual((await next("setSettings", "cpu")).payload, { cores: "efficiency", view: "column" });
 
-  send("keyDown", "timemachine");
+  tap("timemachine");
   const refreshed = image(await next(undefined, "timemachine"));
   assert.match(refreshed.replace(/<[^>]+>|\s/g, ""), keys.timemachine[1]);
 
-  send("keyDown", "network");
+  tap("network");
   assert.deepEqual((await next("setSettings", "network")).payload, { ...keys.network[0], view: "column" });
   const column = image(await next("setImage", "network"));
   assert.doesNotMatch(column, /<circle/);
