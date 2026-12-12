@@ -4,13 +4,19 @@ export type Settings = {
   view?: "chart" | "column";
   direction?: "total" | "input" | "output";
   volume?: string;
-  colorMode?: "default" | "fixed" | "severity";
+  colorMode?: "default" | "fixed" | "severity" | "status";
   fixedColor?: string;
   normalColor?: string;
   warningColor?: string;
   criticalColor?: string;
   warningThreshold?: number;
   criticalThreshold?: number;
+  idleColor?: string;
+  preparingColor?: string;
+  copyingColor?: string;
+  finishingColor?: string;
+  stoppingColor?: string;
+  errorColor?: string;
 };
 
 export const defaultColors: Record<Metric, string> = {
@@ -28,15 +34,30 @@ export function isRate(metric: Metric): boolean {
 
 export function colorSettings(metric: Metric, settings: Settings) {
   const {
-    colorMode = "default", fixedColor = defaultColors[metric],
+    colorMode: savedMode = "default", fixedColor = defaultColors[metric],
     normalColor = "#59e68c", warningColor = "#ffdb45", criticalColor = "#ff5555",
     warningThreshold = 80, criticalThreshold = 90,
   } = settings;
-  const colors = colorMode === "severity" ? [normalColor, warningColor, criticalColor]
-    : colorMode === "fixed" ? [fixedColor] : [];
+  // Time Machine keys saved with v1.2 used progress thresholds for dynamic colors.
+  const colorMode = metric === "timemachine" && savedMode === "severity" ? "status" : savedMode;
+  const statusColors = metric === "timemachine" && colorMode === "status" ? {
+    idle: settings.idleColor ?? "#a9b8cd",
+    preparing: settings.preparingColor ?? "#ffdb45",
+    copying: settings.copyingColor ?? defaultColors.timemachine,
+    finishing: settings.finishingColor ?? "#59e68c",
+    stopping: settings.stoppingColor ?? "#ffa45b",
+    error: settings.errorColor ?? "#ff5555",
+  } : undefined;
+
+  const colors: string[] = [];
+  if (statusColors) colors.push(...Object.values(statusColors));
+  else if (colorMode === "severity") colors.push(normalColor, warningColor, criticalColor);
+  else if (colorMode === "fixed") colors.push(fixedColor);
 
   let error = "";
-  if (colors.some(color => typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color))) {
+  if (colorMode === "status" && !statusColors) {
+    error = "Status colors are only available for Time Machine.";
+  } else if (colors.some(color => typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color))) {
     error = "Choose a valid color for each swatch.";
   } else if (colorMode === "severity") {
     const rate = isRate(metric);
@@ -46,5 +67,5 @@ export function colorSettings(metric: Metric, settings: Settings) {
       error = "Warning must be lower than critical.";
     }
   }
-  return { colorMode, fixedColor, normalColor, warningColor, criticalColor, warningThreshold, criticalThreshold, error };
+  return { colorMode, fixedColor, statusColors, normalColor, warningColor, criticalColor, warningThreshold, criticalThreshold, error };
 }
