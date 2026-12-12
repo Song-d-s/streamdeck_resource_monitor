@@ -1,4 +1,4 @@
-import { colorSettings, isRate, metrics, type Settings } from "./settings.ts";
+import { colorSettings, isRate, isStatusKey, metrics, type Settings } from "./settings.ts";
 
 type ActionInfo = { action: string; payload: { settings: Settings } };
 type Message =
@@ -28,7 +28,8 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   let settings = payload.settings;
   let mounts = ["/"];
 
-  colorMode.add(metric === "timemachine" ? new Option("By status", "status") : new Option("By severity", "severity"));
+  if (metric === "pressure") colorMode.remove(0);
+  colorMode.add(isStatusKey(metric) ? new Option("By status", "status") : new Option("By severity", "severity"));
   if (isRate(metric)) {
     document.querySelector<HTMLElement>("#activity")!.hidden = false;
     const disk = metric === "disk";
@@ -49,9 +50,11 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     document.querySelector("button")!.onclick = () => {
       socket.send(JSON.stringify({ action, context: uuid, event: "sendToPlugin", payload: { request: "volumes" } }));
     };
-  } else if (metric === "timemachine") {
+  } else if (isStatusKey(metric)) {
     document.querySelector<HTMLElement>("#display")!.hidden = true;
-    document.querySelector("#press")!.textContent = "Press to refresh status. This never starts or stops a backup.";
+    document.querySelector("#press")!.textContent = metric === "timemachine"
+      ? "Press to refresh status. This never starts or stops a backup."
+      : "Press to refresh. macOS sets the pressure level, independently of RAM usage.";
     document.querySelector<HTMLElement>("#scale")!.hidden = true;
   }
 
@@ -62,7 +65,21 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     statusColors.hidden = !palette.statusColors;
     if (palette.statusColors) {
       for (const [phase, color] of Object.entries(palette.statusColors)) {
-        statusColors.querySelector<HTMLInputElement>(`[name="${phase}Color"]`)!.value = color;
+        let input = statusColors.querySelector<HTMLInputElement>(`[name="${phase}Color"]`);
+        if (!input) {
+          const row = document.createElement("label");
+          row.className = "row";
+          const label = document.createElement("span");
+          label.className = "label";
+          label.textContent = phase[0]!.toUpperCase() + phase.slice(1);
+          input = document.createElement("input");
+          input.type = "color";
+          input.name = `${phase}Color`;
+          input.setAttribute("aria-label", `${label.textContent} color`);
+          row.append(label, input);
+          statusColors.append(row);
+        }
+        input.value = color;
       }
     }
     severity.hidden = palette.colorMode !== "severity";

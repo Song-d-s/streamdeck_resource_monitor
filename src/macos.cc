@@ -32,6 +32,17 @@ static Napi::Value MemoryUsed(const Napi::CallbackInfo &info) {
     return Napi::Number::New(info.Env(), (app + vm.wire_count + vm.compressor_page_count) * vm_kernel_page_size);
 }
 
+static Napi::Value MemoryPressure(const Napi::CallbackInfo &info) {
+    int level;
+    size_t size = sizeof(level);
+    if (sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nullptr, 0) != 0) {
+        if (errno == ENOENT) return info.Env().Null();
+        throw Napi::Error::New(info.Env(), strerror(errno));
+    }
+    if (size != sizeof(level)) throw Napi::Error::New(info.Env(), "Invalid memory pressure counter");
+    return Napi::Number::New(info.Env(), level);
+}
+
 static void SetCounters(Napi::Object devices, const std::string &id, uint64_t input, uint64_t output) {
     auto counters = Napi::Object::New(devices.Env());
     counters.Set("input", double(input));
@@ -166,6 +177,7 @@ static Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set("gpuPercent", Napi::Function::New(env, GpuPercent));
     exports.Set("createAneEnergyReader", Napi::Function::New(env, CreateAneEnergyReader));
     exports.Set("memoryUsed", Napi::Function::New(env, MemoryUsed));
+    exports.Set("memoryPressure", Napi::Function::New(env, MemoryPressure));
     exports.Set("disk", Napi::Function::New(env, Disk));
     exports.Set("network", Napi::Function::New(env, Network));
     exports.Set("mounts", Napi::Function::New(env, Mounts));

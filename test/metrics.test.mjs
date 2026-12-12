@@ -125,6 +125,19 @@ function valueColor(svg) {
   return svg.match(/<g font-family="[^"]+"[^>]*fill="([^"]+)"/)?.[1];
 }
 
+test("memory pressure uses kernel levels, not RAM usage or percentage thresholds", () => {
+  for (const [level, label, color] of [[1, "NORMAL", "#59e68c"], [2, "WARNING", "#ffdb45"], [4, "CRITICAL", "#ff5555"]]) {
+    const read = makeReader({ memoryPressure: () => level }, "pressure", "/");
+    const svg = renderKey("pressure", {}, [], read());
+    assert.ok(svg.includes(`>${label}<`));
+    assert.equal(valueColor(svg), color);
+    assert.doesNotMatch(svg, /%/);
+  }
+  assert.equal(valueColor(renderKey("pressure", { warningColor: "#123456" }, [], "warning")), "#123456");
+  assert.equal(makeReader({ memoryPressure: () => null }, "pressure", "/")(), "unavailable");
+  assert.throws(makeReader({ memoryPressure: () => 3 }, "pressure", "/"), /Unknown memory pressure/);
+});
+
 test("Neural Engine keys scale to peak power but compare severity in unrounded watts", () => {
   const settings = { colorMode: "severity", warningThreshold: 0.5, criticalThreshold: 1.25 };
   const chart = renderKey("ane", settings, [3, 0.5001]);
