@@ -11,6 +11,7 @@ const paths = {
   gpu: "M2 5h20v13H2z M6 18v3h9v-3M8 8a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7M15 10h3m-3 3h3",
   ane: "M5 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M5 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M19 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M5 8v8M7.5 6.5l9 4.5m0 2-9 4.5",
   memory: "M2 6h20v11H2z M6 10v3m4-3v3m4-3v3m4-3v3M5 17v2m4-2v2m6-2v2m4-2v2",
+  swap: "M3 7h18l-4-4m4 4-4 4M21 17H3l4-4m-4 4 4 4",
   pressure: "M3 18a10 10 0 1 1 18 0H3z M12 14l5-6M5 12h2m5-7v2",
   thermal: "M7 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0M10 9v9m7-13h3m-3 4h2m-2 4h3",
   disk: "M2 14l4-10h12l4 10v6H2z M2 14h20M6 17h1m3 0h1",
@@ -35,6 +36,7 @@ function caption(metric: Metric, { cores = "all", tileLabel, direction = "total"
     case "gpu": return "GPU";
     case "ane": return "ANE";
     case "memory": return "RAM";
+    case "swap": return "SWAP";
     case "pressure": return "MEMORY";
     case "thermal": return "THERMAL";
     case "timemachine": return "BACKUP";
@@ -48,14 +50,22 @@ function caption(metric: Metric, { cores = "all", tileLabel, direction = "total"
   }
 }
 
-export function formatRate(value: number, units = ["B/s", "kB/s", "MB/s", "GB/s", "TB/s", "PB/s"]): [string, string] {
+export function formatRate(value: number, units = ["B/s", "kB/s", "MB/s", "GB/s", "TB/s", "PB/s"], base = 1000): [string, string] {
   let unit = 0;
-  while (value >= 999.5 && unit < units.length - 1) {
-    value /= 1000;
+  while (value >= base - 0.5 && unit < units.length - 1) {
+    value /= base;
     unit++;
   }
   const precision = !unit || value >= 99.95 ? 0 : value >= 9.995 ? 1 : 2;
   return [value.toFixed(precision), units[unit]!];
+}
+
+function formatValue(metric: Metric, value: number | undefined): [string, string] {
+  if (value === undefined) return ["--", ""];
+  if (isRate(metric)) return formatRate(value);
+  if (metric === "ane") return formatRate(value * 1000, ["mW", "W"]);
+  if (metric === "swap") return formatRate(value * 1024 ** 3, ["B", "KiB", "MiB", "GiB", "TiB"], 1024);
+  return [String(Math.round(value)), "%"];
 }
 
 function chart(values: number[], scale: number, color: string, marker = "#ffffff"): string {
@@ -83,7 +93,7 @@ function chartValue(number: string, unit: string, color: string): string {
   if (!unit || unit === "%") return `<text x="72" y="71" font-size="46">${number}${unit}</text>`;
   // Some SVG renderers ignore font sizes inside tspan. Center the two text runs separately.
   const digits = number.includes(".") ? 3.5 : number.length;
-  const unitWidth = unit === "W" ? 20 : unit === "mW" || unit === "B/s" ? 32 : 46;
+  const unitWidth = unit.length === 1 ? 20 : unit === "mW" || unit === "B/s" ? 32 : 46;
   return `<text x="${69 - unitWidth / 2}" y="69" font-size="36">${number}</text>
     <text x="${75 + 10 * digits}" y="69" font-size="20" fill="${color}">${unit}</text>`;
 }
@@ -182,11 +192,10 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
   const label = caption(metric, settings);
   const escaped = escapeText(label);
   const rate = isRate(metric);
-  const scaled = rate || metric === "ane";
+  const scaled = rate || metric === "ane" || metric === "swap";
   const scale = scaled ? Math.max(rate ? 1000 : 1, ...values) : 100;
   const value = values.at(-1);
-  const [number, unit] = value === undefined ? ["--", ""] : rate ? formatRate(value)
-    : metric === "ane" ? formatRate(value * 1000, ["mW", "W"]) : [String(Math.round(value)), "%"];
+  const [number, unit] = formatValue(metric, value);
 
   const palette = colorSettings(metric, settings);
   let highlight: string | undefined;

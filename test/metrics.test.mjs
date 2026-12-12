@@ -164,6 +164,19 @@ function valueColor(svg) {
   return svg.match(/<g font-family="[^"]+"[^>]*fill="([^"]+)"/)?.[1];
 }
 
+test("swap distinguishes zero from unavailable and uses binary units with thresholds in GiB", () => {
+  const read = bytes => makeReader({ swapUsed: () => bytes }, "swap", "/")();
+  assert.equal(read(null), "unavailable");
+  const render = bytes => renderKey("swap", { colorMode: "severity" }, [read(bytes)]);
+  const label = bytes => render(bytes).replace(/<[^>]+>|\s/g, "");
+  assert.equal(label(0), "SWAP0B");
+  assert.equal(label(512 * 1024 ** 2), "SWAP512MiB");
+  assert.equal(label(1.5 * 1024 ** 3), "SWAP1.50GiB");
+  assert.equal(valueColor(render(1024 ** 3)), "#59e68c");
+  assert.equal(valueColor(render(1024 ** 3 + 1)), "#ffdb45");
+  assert.equal(valueColor(render(4 * 1024 ** 3 + 1)), "#ff5555");
+});
+
 test("memory pressure uses kernel levels, not RAM usage or percentage thresholds", () => {
   for (const [level, label, color] of [[1, "NORMAL", "#59e68c"], [2, "WARNING", "#ffdb45"], [4, "CRITICAL", "#ff5555"]]) {
     const read = makeReader({ memoryPressure: () => level }, "pressure", "/");

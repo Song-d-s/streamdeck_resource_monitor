@@ -38,6 +38,17 @@ static Napi::Value MemoryUsed(const Napi::CallbackInfo &info) {
     return Napi::Number::New(info.Env(), (app + vm.wire_count + vm.compressor_page_count) * vm_kernel_page_size);
 }
 
+static Napi::Value SwapUsed(const Napi::CallbackInfo &info) {
+    xsw_usage swap{};
+    size_t size = sizeof(swap);
+    if (sysctlbyname("vm.swapusage", &swap, &size, nullptr, 0) != 0) {
+        if (errno == ENOENT) return info.Env().Null();
+        throw Napi::Error::New(info.Env(), strerror(errno));
+    }
+    if (size != sizeof(swap)) throw Napi::Error::New(info.Env(), "Invalid swap usage counter");
+    return Napi::Number::New(info.Env(), double(swap.xsu_used));
+}
+
 static Napi::Value MemoryPressure(const Napi::CallbackInfo &info) {
     int level;
     size_t size = sizeof(level);
@@ -226,6 +237,7 @@ static Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set("gpuPercent", Napi::Function::New(env, GpuPercent));
     exports.Set("createAneEnergyReader", Napi::Function::New(env, CreateAneEnergyReader));
     exports.Set("memoryUsed", Napi::Function::New(env, MemoryUsed));
+    exports.Set("swapUsed", Napi::Function::New(env, SwapUsed));
     exports.Set("memoryPressure", Napi::Function::New(env, MemoryPressure));
     exports.Set("thermalState", Napi::Function::New(env, ThermalState));
     exports.Set("disk", Napi::Function::New(env, Disk));

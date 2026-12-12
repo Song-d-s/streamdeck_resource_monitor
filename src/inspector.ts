@@ -42,6 +42,8 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     document.querySelector("#scale")!.textContent = "Scale follows the peak over 60 seconds (minimum 1 kB/s).";
   } else if (metric === "ane") {
     document.querySelector("#scale")!.textContent = "Power, not utilization. Scale follows the 60-second peak (minimum 1 W).";
+  } else if (metric === "swap") {
+    document.querySelector("#scale")!.textContent = "Swap in use. Scale follows the 60-second peak (minimum 1 GiB).";
   } else {
     warning.max = critical.max = "100";
   }

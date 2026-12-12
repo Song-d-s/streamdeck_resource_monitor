@@ -103,6 +103,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     gpu: [{}, /^GPU(?:\d+%|N\/A)$/],
     ane: [{ view: "column" }, /^ANE(?:[\d.]+m?W|N\/A)$/],
     memory: [{}, /^RAM\d+%$/],
+    swap: [{}, /^SWAP(?:[\d.]+(?:[KMGT]i)?B|N\/A)$/],
     pressure: [{}, /^MEMORYPRESSURE(?:NORMAL|WARNING|CRITICAL)$|^MEMORYN\/A$/],
     thermal: [{}, /^THERMALPRESSURE(?:NOMINAL|FAIR|SERIOUS|CRITICAL)$/],
     disk: [{}, /^DISK[\d.]+[kMGT]?B\/s$/],
