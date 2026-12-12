@@ -3,6 +3,12 @@
 #include <IOKit/IOKitLib.h>
 #include <memory>
 
+Napi::Value ThermalState(const Napi::CallbackInfo &info) {
+    @autoreleasepool {
+        return Napi::Number::New(info.Env(), NSProcessInfo.processInfo.thermalState);
+    }
+}
+
 // IOReport is optional and has no public user-space headers.
 extern "C" {
 __attribute__((weak_import)) CFMutableDictionaryRef IOReportCopyChannelsInGroup(
