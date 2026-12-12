@@ -1,0 +1,118 @@
+#include <napi.h>
+#include <CoreFoundation/CFNumber.h>
+#include <IOKit/IOKitLib.h>
+#include <IOKit/storage/IOBlockStorageDriver.h>
+#include <mach/mach.h>
+#include <net/if.h>
+#include <net/if_mib.h>
+#include <sys/mount.h>
+#include <sys/sysctl.h>
+
+#include <algorithm>
+#include <cerrno>
+#include <cstring>
+#include <memory>
+#include <string>
+
+static Napi::Value MemoryUsed(const Napi::CallbackInfo &info) {
+    vm_statistics64_data_t vm{};
+    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+    auto host = mach_host_self();
+    auto status = host_statistics64(host, HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&vm), &count);
+    mach_port_deallocate(mach_task_self(), host);
+    if (status != KERN_SUCCESS) {
+        throw Napi::Error::New(info.Env(), mach_error_string(status));
+    }
+
+    // Anonymous non-purgeable pages, wired pages and the physical compressor footprint.
+    double app = std::max(0.0, double(vm.internal_page_count) - vm.purgeable_count);
+    return Napi::Number::New(info.Env(), (app + vm.wire_count + vm.compressor_page_count) * vm_kernel_page_size);
+}
+
+static void SetCounters(Napi::Object devices, const std::string &id, uint64_t input, uint64_t output) {
+    auto counters = Napi::Object::New(devices.Env());
+    counters.Set("input", double(input));
+    counters.Set("output", double(output));
+    devices.Set(id, counters);
+}
+
+static bool ReadCounter(CFDictionaryRef stats, CFStringRef key, int64_t &bytes) {
+    auto number = static_cast<CFNumberRef>(CFDictionaryGetValue(stats, key));
+    return number && CFGetTypeID(number) == CFNumberGetTypeID() &&
+           CFNumberGetValue(number, kCFNumberSInt64Type, &bytes) && bytes >= 0;
+}
+
+static Napi::Value Disk(const Napi::CallbackInfo &info) {
+    auto devices = Napi::Object::New(info.Env());
+    io_iterator_t iterator;
+    auto status = IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching(kIOBlockStorageDriverClass), &iterator);
+    if (status != KERN_SUCCESS) {
+        throw Napi::Error::New(info.Env(), mach_error_string(status));
+    }
+    while (auto driver = IOIteratorNext(iterator)) {
+        uint64_t id;
+        auto result = IORegistryEntryGetRegistryEntryID(driver, &id);
+        auto stats = static_cast<CFDictionaryRef>(IORegistryEntryCreateCFProperty(
+            driver, CFSTR(kIOBlockStorageDriverStatisticsKey), kCFAllocatorDefault, 0));
+        IOObjectRelease(driver);
+        if (!stats) continue;
+        int64_t read, written;
+        if (result == KERN_SUCCESS && CFGetTypeID(stats) == CFDictionaryGetTypeID() &&
+            ReadCounter(stats, CFSTR(kIOBlockStorageDriverStatisticsBytesReadKey), read) &&
+            ReadCounter(stats, CFSTR(kIOBlockStorageDriverStatisticsBytesWrittenKey), written)) {
+            SetCounters(devices, std::to_string(id), read, written);
+        }
+        CFRelease(stats);
+    }
+    IOObjectRelease(iterator);
+    if (devices.GetPropertyNames().Length() == 0) {
+        throw Napi::Error::New(info.Env(), "No disk I/O counters available");
+    }
+    return devices;
+}
+
+static Napi::Value Network(const Napi::CallbackInfo &info) {
+    auto devices = Napi::Object::New(info.Env());
+    std::unique_ptr<struct if_nameindex, decltype(&if_freenameindex)> links(if_nameindex(), if_freenameindex);
+    if (!links) throw Napi::Error::New(info.Env(), strerror(errno));
+
+    for (auto link = links.get(); link->if_index; ++link) {
+        // Count Ethernet and Wi-Fi, not a second copy on VPN tunnels and bridges.
+        if (strncmp(link->if_name, "en", 2) != 0) continue;
+        int mib[] = {CTL_NET, PF_LINK, NETLINK_GENERIC, IFMIB_IFDATA, int(link->if_index), IFDATA_GENERAL};
+        ifmibdata data{};
+        size_t length = sizeof(data);
+        if (sysctl(mib, 6, &data, &length, nullptr, 0) != 0) {
+            if (errno == ENOENT) continue; // Detached during enumeration.
+            throw Napi::Error::New(info.Env(), strerror(errno));
+        }
+        SetCounters(devices, std::to_string(link->if_index), data.ifmd_data.ifi_ibytes, data.ifmd_data.ifi_obytes);
+    }
+    return devices;
+}
+
+static Napi::Value Mounts(const Napi::CallbackInfo &info) {
+    struct statfs *entries = nullptr;
+    int count = getmntinfo_r_np(&entries, MNT_NOWAIT);
+    if (count <= 0) throw Napi::Error::New(info.Env(), strerror(errno));
+    std::unique_ptr<struct statfs, decltype(&free)> owner(entries, free);
+    auto paths = Napi::Array::New(info.Env());
+    for (int i = 0; i < count; ++i) {
+        const auto &mount = entries[i];
+        if (strcmp(mount.f_mntonname, "/") == 0 ||
+            (!(mount.f_flags & MNT_DONTBROWSE) && strncmp(mount.f_mntonname, "/Volumes/", 9) == 0)) {
+            paths.Set(paths.Length(), Napi::String::New(info.Env(), mount.f_mntonname));
+        }
+    }
+    return paths;
+}
+
+static Napi::Object Init(Napi::Env env, Napi::Object exports) {
+    exports.Set("memoryUsed", Napi::Function::New(env, MemoryUsed));
+    exports.Set("disk", Napi::Function::New(env, Disk));
+    exports.Set("network", Napi::Function::New(env, Network));
+    exports.Set("mounts", Napi::Function::New(env, Mounts));
+    return exports;
+}
+
+NODE_API_MODULE(macos, Init)

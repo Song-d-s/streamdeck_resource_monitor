@@ -1,0 +1,114 @@
+import type { Metric, Settings, Status } from "./metrics.ts";
+
+export const historyLength = 60;
+const colors = {
+  cpu: "#4fe1ee",
+  memory: "#bc9aff",
+  disk: "#ffbb60",
+  network: "#59e6a6",
+  volume: "#ff8ea8",
+};
+
+const paths = {
+  category: "M2 14h5l3-10 4 16 3-10h5",
+  cpu: "M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3",
+  memory: "M2 6h20v11H2z M6 10v3m4-3v3m4-3v3m4-3v3M5 17v2m4-2v2m6-2v2m4-2v2",
+  disk: "M2 14l4-10h12l4 10v6H2z M2 14h20M6 17h1m3 0h1",
+  network: "M7 20V4M2 9l5-5 5 5M17 4v16m-5-5 5 5 5-5",
+  volume: "M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0",
+};
+
+function glyph(name: keyof typeof paths, color: string): string {
+  return `<path d="${paths[name]}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+}
+
+export function icon(name: keyof typeof paths, size: number): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24">${glyph(name, "#ffffff")}</svg>`;
+}
+
+function caption(metric: Metric, { direction = "total", volume = "/" }: Settings): string {
+  switch (metric) {
+    case "cpu": return "CPU";
+    case "memory": return "RAM";
+    case "disk": return { total: "DISK", input: "READ", output: "WRITE" }[direction];
+    case "network": return { total: "NET", input: "DOWN", output: "UP" }[direction];
+    case "volume": {
+      if (volume === "/") return "STARTUP";
+      const name = volume.slice(volume.lastIndexOf("/") + 1).normalize().toUpperCase();
+      return Array.from(name.replace(/[\x00-\x1f]/g, " ")).slice(0, 7).join("");
+    }
+  }
+}
+
+export function formatRate(bytes: number): [string, string] {
+  const units = ["B/s", "kB/s", "MB/s", "GB/s", "TB/s", "PB/s"] as const;
+  let unit = 0;
+  while (bytes >= 999.5 && unit < units.length - 1) {
+    bytes /= 1000;
+    unit++;
+  }
+  const precision = !unit || bytes >= 99.95 ? 0 : bytes >= 9.995 ? 1 : 2;
+  return [bytes.toFixed(precision), units[unit]!];
+}
+
+function chart(values: number[], scale: number, color: string): string {
+  const grid = `<path d="M10 82H134V134H10Z M10 95H134M10 108H134M10 121H134 M41 82V134M72 82V134M103 82V134"
+    fill="none" stroke="#26384e" stroke-width="1.6"/>`;
+  if (!values.length) return grid;
+
+  const y = (value: number) => (134 - 52 * value / scale).toFixed(1);
+  const x = (i: number) => (134 - 124 * (values.length - 1 - i) / (historyLength - 1)).toFixed(1);
+  const line = values.map((v, i) => `${x(i)} ${y(v)}`).join(" L");
+  return `${grid}
+    <path d="M${line} V134 H${x(0)} Z" fill="${color}" fill-opacity="0.25"/>
+    <path d="M${line}" fill="none" stroke="${color}" stroke-width="3.6" stroke-linejoin="round"/>
+    <circle cx="134" cy="${y(values.at(-1)!)}" r="4" fill="#ffffff"/>`;
+}
+
+function column(fraction: number, color: string): string {
+  const height = 92 * fraction;
+  return `<rect x="105" y="42" width="28" height="92" fill="#25354a"/>
+    <rect x="105" y="${(134 - height).toFixed(1)}" width="28" height="${height.toFixed(1)}" fill="${color}"/>
+    <path d="M105 65h28M105 88h28M105 111h28" stroke="#0a1322" stroke-opacity="0.45" stroke-width="2"/>`;
+}
+
+function chartValue(number: string, unit: string, color: string): string {
+  if (!unit || unit === "%") return `<text x="72" y="71" font-size="46">${number}${unit}</text>`;
+  // Some SVG renderers ignore font sizes inside tspan. Center the two text runs separately.
+  const digits = number.includes(".") ? 3.5 : number.length;
+  const unitWidth = unit === "B/s" ? 32 : 46;
+  return `<text x="${69 - unitWidth / 2}" y="69" font-size="36">${number}</text>
+    <text x="${75 + 10 * digits}" y="69" font-size="20" fill="${color}">${unit}</text>`;
+}
+
+export function renderKey(metric: Metric, settings: Settings, values: number[], status?: Status): string {
+  const color = colors[metric];
+  const label = caption(metric, settings);
+  const labelWidth = Array.from(label).reduce((width, ch) => width + (ch > "~" || "MW".includes(ch) ? 1 : 0.75), 0);
+  const escaped = label.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const rate = metric === "disk" || metric === "network";
+  const scale = rate ? Math.max(1000, ...values) : 100;
+  const value = values.at(-1);
+  const [number, unit] = value === undefined ? ["--", ""] : rate ? formatRate(value) : [String(Math.round(value)), "%"];
+
+  let body: string;
+  if (status === "offline" || status === "error") {
+    body = `<text x="72" y="94" font-size="25">${status === "offline" ? "OFFLINE" : "ERROR"}</text>`;
+  } else if (settings.view === "column") {
+    const size = rate || number.length === 3 ? 34 : 43;
+    body = `${column((value ?? 0) / scale, color)}
+      <text x="52" y="${rate ? 87 : 103}" font-size="${size}">${number}${rate ? "" : unit}</text>
+      ${rate ? `<text x="52" y="115" font-size="23" fill="${color}">${unit}</text>` : ""}`;
+  } else {
+    body = chart(values, scale, color) + chartValue(number, unit, color);
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
+    <rect width="144" height="144" fill="#0a1322"/>
+    <g transform="translate(10 7)">${glyph(metric, color)}</g>
+    <g font-family="Helvetica" font-weight="bold" fill="#f6f9ff">
+      <text x="41" y="28" font-size="${Math.min(24, Math.floor(96 / labelWidth))}" fill="${color}">${escaped}</text>
+      <g text-anchor="middle">${body}</g>
+    </g>
+  </svg>`;
+}

@@ -1,0 +1,123 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.tedchamb.resource-monitor",
+  "Name": "Mac Resource Monitor",
+  "Category": "Mac Resource Monitor",
+  "Author": "tedchamb",
+  "Description": "Live CPU, memory, disk, network and volume charts for macOS. Press any key to switch between history and a single column.",
+  "Version": "1.0.0.0",
+  "Icon": "imgs/plugin",
+  "CategoryIcon": "imgs/category",
+  "CodePath": "bin/plugin.js",
+  "PropertyInspectorPath": "ui/inspector.html",
+  "SDKVersion": 3,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "Nodejs": {
+    "Version": "24"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "13"
+    }
+  ],
+  "Actions": [
+    {
+      "UUID": "com.tedchamb.resource-monitor.cpu",
+      "Name": "CPU Usage",
+      "Tooltip": "Percentage of CPU time in use across all cores.",
+      "Icon": "imgs/cpu",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableCaching": true,
+      "SupportedInMultiActions": false,
+      "SupportedInKeyLogicActions": false,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/cpu-key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.tedchamb.resource-monitor.memory",
+      "Name": "Memory Usage",
+      "Tooltip": "Percentage of physical memory in use.",
+      "Icon": "imgs/memory",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableCaching": true,
+      "SupportedInMultiActions": false,
+      "SupportedInKeyLogicActions": false,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/memory-key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.tedchamb.resource-monitor.disk",
+      "Name": "Disk Activity",
+      "Tooltip": "Read, write or combined disk throughput in bytes per second.",
+      "Icon": "imgs/disk",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableCaching": true,
+      "SupportedInMultiActions": false,
+      "SupportedInKeyLogicActions": false,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/disk-key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.tedchamb.resource-monitor.network",
+      "Name": "Network Activity",
+      "Tooltip": "Download, upload or combined network traffic in bytes per second.",
+      "Icon": "imgs/network",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableCaching": true,
+      "SupportedInMultiActions": false,
+      "SupportedInKeyLogicActions": false,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/network-key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.tedchamb.resource-monitor.volume",
+      "Name": "Volume Usage",
+      "Tooltip": "Percentage of space used on the startup disk or another mounted volume.",
+      "Icon": "imgs/volume",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableCaching": true,
+      "SupportedInMultiActions": false,
+      "SupportedInKeyLogicActions": false,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/volume-key",
+          "ShowTitle": false
+        }
+      ]
+    }
+  ]
+}
