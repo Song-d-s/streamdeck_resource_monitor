@@ -1,8 +1,8 @@
 # Mac Resource Monitor
 
 One Elgato Stream Deck plugin with macOS resource meters and status keys.
-**Press a meter** to switch it between a scrolling 60-second chart
-and a single vertical column. Each meter remembers its own view.
+**Tap a chart** to switch to a single vertical column, or tap again to
+return to 60 seconds of history. **Hold a key** to open its Mac shortcut.
 
 ![CPU, memory, disk, network and startup volume with sample values, as time charts above and columns below](preview.png)
 
@@ -32,6 +32,11 @@ monitoring service or Node.js installation is needed to use it.
 | Network Activity | Wi-Fi and Ethernet throughput | Download + upload, download, or upload |
 | Volume Usage | Percentage of capacity used | Startup disk or a mounted volume |
 | Time Machine | Current backup phase and percentage complete | Colors by status, press to refresh |
+
+**Hold for 0.7 seconds** to open **Activity Monitor**. Three keys open
+System Settings instead: **Network Activity** opens Network, **Volume Usage**
+opens Storage, and **Time Machine** opens Time Machine. Holding a key won't
+also switch its view or trigger its tap action. Taps take effect on release.
 
 Percentages use a fixed 0-100% scale. Rates use decimal bytes per second
 (`1 MB/s = 1,000,000 B/s`). Both rate views scale to the highest reading in
