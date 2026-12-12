@@ -8,7 +8,7 @@ import streamDeck, {
 } from "@elgato/streamdeck";
 import { historyLength, renderKey } from "./key.ts";
 import { makeReader, type MacCounters, type Reader, type Sample, type Status } from "./metrics.ts";
-import { isStatusKey, metrics, type Metric, type Settings, type SourceMetric } from "./settings.ts";
+import { metrics, refreshOnPress, type Metric, type Settings, type SourceMetric } from "./settings.ts";
 
 const mac: MacCounters = require("./macos.node");
 
@@ -39,6 +39,7 @@ function draw(display: Display) {
   const values: number[] = [];
   for (const point of source.history) {
     const value = typeof point === "number" ? point
+      : "app" in point ? point.percent
       : "all" in point ? point[settings.cores ?? "all"] : point[settings.direction ?? "total"];
     if (typeof value === "number") {
       values.push(value);
@@ -79,7 +80,7 @@ async function sample(source: Source) {
   } else {
     source.status = undefined;
     source.history.push(value);
-    const limit = isStatusKey(source.metric) ? 1 : historyLength;
+    const limit = refreshOnPress(source.metric) ? 1 : historyLength;
     if (source.history.length > limit) source.history.shift();
   }
   for (const display of visible.values()) {
@@ -135,7 +136,7 @@ class ResourceAction extends SingletonAction<Settings> {
   override async onKeyDown({ action }: KeyDownEvent<Settings>) {
     const display = visible.get(action.id);
     if (!display) return;
-    if (isStatusKey(this.metric)) {
+    if (refreshOnPress(this.metric)) {
       delete display.image;
       return sample(display.source);
     }

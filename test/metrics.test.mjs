@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { build } from "plist";
 import { formatRate, renderKey } from "../src/key.ts";
-import { cpuPercent, cpuTicks, cpuUsage, makeReader, rates, timeMachineStatus } from "../src/metrics.ts";
+import { cpuPercent, cpuTicks, cpuUsage, makeReader, rates, timeMachineStatus, topApp } from "../src/metrics.ts";
 
 test("CPU shows busy time during the interval, not since boot", () => {
   const baseline = { busy: 9000, idle: 1000 };
@@ -70,6 +70,29 @@ test("Neural Engine power uses elapsed seconds and restarts after an energy coun
   now += 1000;
   joules = 1.5;
   assert.equal(read(), 0.5);
+});
+
+test("top app sums interval CPU across helpers, excluding new, replaced and reset processes", () => {
+  const process = (name, seconds) => ({ name, seconds });
+  const before = {
+    main: process("Editor", 2), helper: process("Editor", 1), other: process("Browser", 900),
+    replaced: process("Old", 1), reset: process("Reset", 32),
+  };
+  const after = {
+    main: process("Editor", 3), helper: process("Editor", 2), other: process("Browser", 901.5),
+    replaced: process("New", 400), reset: process("Reset", 1), fresh: process("Player", 700),
+  };
+  assert.deepEqual(topApp(before, after, 2, 4), { app: "Editor", percent: 25 });
+  assert.equal(topApp(before, before, 2, 4), "idle");
+  assert.equal(topApp({}, after, 2, 4), "waiting");
+});
+
+test("top CPU key escapes application labels and shows small nonzero shares", () => {
+  const svg = renderKey("topcpu", {}, [0.3], undefined, { app: "A&B<tool>", percent: 0.3 });
+  assert.match(svg, />&lt;1%</);
+  assert.match(svg, />A&amp;B&lt;tool&gt;</);
+  const long = renderKey("topcpu", {}, [18], undefined, { app: "AnExtremelyLongApplicationName", percent: 18 });
+  assert.match(long, /\.\.\.<\/text>/);
 });
 
 test("rates account for elapsed time, hot-plugged devices and reset counters", () => {

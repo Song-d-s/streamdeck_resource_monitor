@@ -15,7 +15,9 @@ type CoreTypes = (Exclude<CoreGroup, "all"> | undefined)[];
 type Load = number | "waiting" | "unavailable";
 export type CoreLoad = { id: number; group: CoreTypes[number]; usage: Load };
 type CpuUsage = Record<CoreGroup, Load> & { cores: CoreLoad[] };
-export type Sample = number | Rates | CpuUsage;
+type ProcessTimes = Record<string, { name: string; seconds: number }>;
+type TopApp = { app: string; percent: number };
+export type Sample = number | Rates | CpuUsage | TopApp;
 type BackupPhase = "idle" | "preparing" | "copying" | "finishing" | "stopping";
 export const memoryLevels = ["normal", "warning", "critical"] as const;
 export const thermalLevels = ["nominal", "fair", "serious", "critical"] as const;
@@ -25,6 +27,7 @@ export type Reader = () => Sample | Status | Promise<Sample | Status>;
 
 export type MacCounters = {
   cpuCoreTypes(): CoreTypes;
+  processTimes(): ProcessTimes;
   gpuPercent(): number | null;
   createAneEnergyReader(): (() => number) | null;
   memoryUsed(): number;
@@ -73,6 +76,27 @@ export function cpuUsage(before: ReturnType<typeof cpuTicks>, after: ReturnType<
   };
 }
 
+export function topApp(before: ProcessTimes, after: ProcessTimes, seconds: number, cpuCount: number): TopApp | "idle" | "waiting" {
+  const totals = new Map<string, number>();
+  for (const [id, current] of Object.entries(after)) {
+    const previous = before[id];
+    if (!previous || previous.name !== current.name || current.seconds < previous.seconds) continue;
+    const used = current.seconds - previous.seconds;
+    totals.set(current.name, (totals.get(current.name) ?? 0) + used);
+  }
+  if (!totals.size) return "waiting";
+  let app = "";
+  let peak = 0;
+  for (const [name, used] of totals) {
+    if (used > peak) {
+      app = name;
+      peak = used;
+    }
+  }
+  if (!peak) return "idle";
+  return { app, percent: Math.min(100, 100 * peak / (seconds * cpuCount)) };
+}
+
 export function rates(before: Counters, after: Counters, seconds: number): Rates {
   let input = 0;
   let output = 0;
@@ -86,7 +110,7 @@ export function rates(before: Counters, after: Counters, seconds: number): Rates
   return { input: input / seconds, output: output / seconds, total: (input + output) / seconds };
 }
 
-function delta<T>(read: () => T, compare: (a: T, b: T, seconds: number) => Sample | "waiting"): Reader {
+function delta<T>(read: () => T, compare: (a: T, b: T, seconds: number) => Sample | Status): Reader {
   let last: { at: number; counters: T } | undefined;
   return () => {
     const previous = last;
@@ -133,6 +157,11 @@ export function makeReader(mac: MacCounters, metric: SourceMetric, volume: strin
     case "cpu": {
       const types = mac.cpuCoreTypes();
       return delta(() => cpuTicks(cpus(), types), (before, after) => cpuUsage(before, after, types));
+    }
+    case "topcpu": {
+      const count = cpus().length;
+      if (!count) throw new Error("No logical CPUs available");
+      return delta(mac.processTimes, (before, after, seconds) => topApp(before, after, seconds, count));
     }
     case "gpu":
       return () => mac.gpuPercent() ?? "unavailable";
