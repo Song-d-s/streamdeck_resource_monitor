@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
 import addon from "node-addon-api";
 import headers from "node-api-headers";
@@ -32,6 +32,7 @@ await build({
   platform: "browser", target: "es2022",
 });
 
+copyFileSync("LICENSE", `${bin}/LICENSE.txt`);
 const packages = new Set(["node-addon-api", "node-api-headers"]);
 for (const input of Object.keys(metafile.inputs)) {
   const name = input.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1];
@@ -41,6 +42,7 @@ const notices = [...packages].sort().map(name => {
   const file = name === "node-addon-api" ? "LICENSE.md" : "LICENSE";
   return `${name}\n${readFileSync(`node_modules/${name}/${file}`, "utf8")}`;
 });
+notices.push("macmon (AppleCLPC hardware IDs) - https://github.com/vladkens/macmon\nCopyright (c) 2024 vladkens\nMIT License (see LICENSE.txt)\n");
 writeFileSync(`${bin}/THIRD-PARTY-NOTICES.txt`, notices.join("\n\n"));
 
 for (const metric of metrics) {
