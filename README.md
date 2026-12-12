@@ -166,6 +166,10 @@ and builds the plugin without packaging it. `npm test` builds and runs the
 calculation tests and a local Stream Deck host simulation with real Mac counters.
 It does not require a physical deck or modify your Stream Deck profiles.
 
+The [Verify build workflow](.github/workflows/verify-build.yml) runs on macOS
+with Node.js 24 for pull requests and pushes to `main`. It builds, validates
+and packages the plugin, then runs the tests against that build.
+
 ## How readings work
 
 Visible keys share one sampling timer. Resource meters update once per second.
