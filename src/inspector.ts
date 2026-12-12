@@ -1,4 +1,4 @@
-import type { Settings } from "./metrics.ts";
+import { colorSettings, isRate, metrics, type Settings } from "./settings.ts";
 
 type ActionInfo = { action: string; payload: { settings: Settings } };
 type Message =
@@ -7,27 +7,56 @@ type Message =
 
 function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string, _info: string, actionInfo: string) {
   const { action, payload }: ActionInfo = JSON.parse(actionInfo);
-  const metric = action.split(".").at(-1);
+  const metric = metrics.find(name => action.endsWith(`.${name}`));
+  const error = document.querySelector<HTMLElement>("#error")!;
+  if (!metric) {
+    error.textContent = "Unknown resource action.";
+    return;
+  }
   const socket = new WebSocket(`ws://127.0.0.1:${port}`);
   const controls = document.querySelector("fieldset")!;
   const direction = document.querySelector<HTMLSelectElement>("#direction")!;
   const volume = document.querySelector<HTMLSelectElement>("#volume")!;
-  const error = document.querySelector<HTMLElement>("#error")!;
+  const colorMode = document.querySelector<HTMLSelectElement>("#colorMode")!;
+  const fixedColor = document.querySelector<HTMLInputElement>('input[name="fixedColor"]')!;
+  const severity = document.querySelector<HTMLElement>("#severity")!;
+  const warning = document.querySelector<HTMLInputElement>("#warningThreshold")!;
+  const critical = document.querySelector<HTMLInputElement>("#criticalThreshold")!;
+  const colorError = document.querySelector<HTMLElement>("#colorError")!;
+  const rate = isRate(metric);
   let settings = payload.settings;
   let mounts = ["/"];
 
-  if (metric === "disk" || metric === "network") {
+  if (rate) {
+    for (const unit of severity.querySelectorAll(".unit")) unit.textContent = "MB/s";
     document.querySelector<HTMLElement>("#activity")!.hidden = false;
     const disk = metric === "disk";
     direction.add(new Option(disk ? "Read + write" : "Download + upload", "total"));
     direction.add(new Option(disk ? "Read" : "Download", "input"));
     direction.add(new Option(disk ? "Write" : "Upload", "output"));
     document.querySelector("#scale")!.textContent = "Scale follows the peak over 60 seconds (minimum 1 kB/s).";
-  } else if (metric === "volume") {
+  } else {
+    warning.max = critical.max = "100";
+  }
+  if (metric === "volume") {
     document.querySelector<HTMLElement>("#storage")!.hidden = false;
     document.querySelector("button")!.onclick = () => {
       socket.send(JSON.stringify({ action, context: uuid, event: "sendToPlugin", payload: { request: "volumes" } }));
     };
+  }
+
+  const updateColors = (palette = colorSettings(metric, settings)) => {
+    colorMode.value = palette.colorMode;
+    fixedColor.hidden = palette.colorMode !== "fixed";
+    fixedColor.value = palette.fixedColor;
+    severity.hidden = palette.colorMode !== "severity";
+    for (const name of ["normalColor", "warningColor", "criticalColor"] as const) {
+      severity.querySelector<HTMLInputElement>(`#${name}`)!.value = palette[name];
+    };
+    warning.value = String(palette.warningThreshold);
+    critical.value = String(palette.criticalThreshold);
+    document.querySelector("#normalLimit")!.textContent = `Up to ${warning.value}${rate ? " MB/s" : "%"}`;
+    colorError.textContent = palette.error;
   }
 
   function update() {
@@ -35,6 +64,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
       radio.checked = radio.value === (settings.view ?? "chart");
     }
     direction.value = settings.direction ?? "total";
+    updateColors();
     if (metric !== "volume") return;
     const selected = settings.volume ?? "/";
     volume.replaceChildren();
@@ -70,7 +100,19 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   };
   controls.onchange = ({ target }) => {
     if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement) {
-      settings = { ...settings, [target.name]: target.value };
+      const next = { ...settings, [target.name]: target.value };
+      if (target === warning || target === critical) {
+        // Read the pair together so users can move both limits past the old critical threshold.
+        next.warningThreshold = warning.valueAsNumber;
+        next.criticalThreshold = critical.valueAsNumber;
+      }
+      const palette = colorSettings(metric, next);
+      if (palette.error) {
+        colorError.textContent = palette.error;
+        return;
+      }
+      settings = next;
+      updateColors(palette);
       socket.send(JSON.stringify({ action, context: uuid, event: "setSettings", payload: settings }));
     }
   };

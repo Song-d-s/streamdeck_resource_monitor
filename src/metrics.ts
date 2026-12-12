@@ -1,13 +1,6 @@
 import { statfs } from "node:fs/promises";
 import { cpus, totalmem } from "node:os";
-
-export const metrics = ["cpu", "memory", "disk", "network", "volume"] as const;
-export type Metric = (typeof metrics)[number];
-export type Settings = {
-  view?: "chart" | "column";
-  direction?: "total" | "input" | "output";
-  volume?: string;
-};
+import type { Metric } from "./settings.ts";
 
 type Bytes = { input: number; output: number };
 type Counters = Record<string, Bytes>;

@@ -12,19 +12,25 @@
     .label { text-align: right; color: #c6c6c6; }
     .options { display: flex; gap: 4px; min-width: 0; }
     .options label { flex: 1; cursor: pointer; }
-    input { position: absolute; opacity: 0; }
-    .options span, button, select {
+    input[type="radio"] { position: absolute; opacity: 0; }
+    .options span, button, select, input[type="color"], input[type="number"] {
       font: inherit; color: inherit; border: 0; border-radius: 4px; background: #414141;
-      height: 28px; cursor: pointer;
+      height: 28px; cursor: pointer; box-sizing: border-box;
     }
     .options span { display: flex; align-items: center; justify-content: center; gap: 5px; }
     input:checked + span { color: white; background: #1265ac; }
     input:focus-visible + span { outline: 2px solid #7ccaff; }
     select { padding: 0 6px; min-width: 0; flex: 1; }
     button { padding: 0 9px; }
-    button:hover, input:not(:checked) + span:hover { background: #555; }
+    button:hover, input[type="radio"]:not(:checked) + span:hover { background: #555; }
+    .level { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    input[type="color"] { width: 48px; padding: 4px; }
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 2px; }
+    input[type="number"] { flex: 1; min-width: 0; padding: 0 6px; cursor: text; }
+    .unit { width: 32px; }
     p { margin: 4px 0 0 84px; line-height: 1.45; color: #bcbcbc; }
-    #error { color: #ffadad; }
+    [role="alert"] { color: #ffadad; }
   </style>
   <script defer src="../bin/inspector.js"></script>
 </head>
@@ -60,6 +66,47 @@
         <button type="button">Refresh</button>
       </div>
     </div>
+    <div class="row">
+      <label class="label" for="colorMode">Color</label>
+      <div class="options">
+        <select id="colorMode" name="colorMode">
+          <option value="default">Default</option>
+          <option value="fixed">Fixed color</option>
+          <option value="severity">By severity</option>
+        </select>
+        <input type="color" name="fixedColor" aria-label="Fixed color" hidden>
+      </div>
+    </div>
+    <div id="severity" hidden>
+      <div class="row">
+        <label class="label" for="normalColor">Normal</label>
+        <div class="level">
+          <input type="color" id="normalColor" name="normalColor" aria-label="Normal color">
+          <span id="normalLimit"></span>
+        </div>
+      </div>
+      <div class="row">
+        <label class="label" for="warningColor">Warning</label>
+        <div class="level">
+          <input type="color" id="warningColor" name="warningColor" aria-label="Warning color">
+          <label for="warningThreshold">Above</label>
+          <input type="number" id="warningThreshold" name="warningThreshold" min="0" step="any" required
+                 aria-label="Warning above" aria-describedby="warningUnit colorError">
+          <span class="unit" id="warningUnit">%</span>
+        </div>
+      </div>
+      <div class="row">
+        <label class="label" for="criticalColor">Critical</label>
+        <div class="level">
+          <input type="color" id="criticalColor" name="criticalColor" aria-label="Critical color">
+          <label for="criticalThreshold">Above</label>
+          <input type="number" id="criticalThreshold" name="criticalThreshold" min="0" step="any" required
+                 aria-label="Critical above" aria-describedby="criticalUnit colorError">
+          <span class="unit" id="criticalUnit">%</span>
+        </div>
+      </div>
+    </div>
+    <p id="colorError" role="alert"></p>
   </fieldset>
   <p>Press the key to switch views.</p>
   <p id="scale">The chart shows the last 60 seconds.</p>

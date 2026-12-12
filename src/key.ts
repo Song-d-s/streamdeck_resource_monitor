@@ -1,13 +1,7 @@
-import type { Metric, Settings, Status } from "./metrics.ts";
+import type { Status } from "./metrics.ts";
+import { colorSettings, defaultColors, isRate, type Metric, type Settings } from "./settings.ts";
 
 export const historyLength = 60;
-const colors = {
-  cpu: "#4fe1ee",
-  memory: "#bc9aff",
-  disk: "#ffbb60",
-  network: "#59e6a6",
-  volume: "#ff8ea8",
-};
 
 const paths = {
   category: "M2 14h5l3-10 4 16 3-10h5",
@@ -51,7 +45,7 @@ export function formatRate(bytes: number): [string, string] {
   return [bytes.toFixed(precision), units[unit]!];
 }
 
-function chart(values: number[], scale: number, color: string): string {
+function chart(values: number[], scale: number, color: string, marker = "#ffffff"): string {
   const grid = `<path d="M10 82H134V134H10Z M10 95H134M10 108H134M10 121H134 M41 82V134M72 82V134M103 82V134"
     fill="none" stroke="#26384e" stroke-width="1.6"/>`;
   if (!values.length) return grid;
@@ -62,7 +56,7 @@ function chart(values: number[], scale: number, color: string): string {
   return `${grid}
     <path d="M${line} V134 H${x(0)} Z" fill="${color}" fill-opacity="0.25"/>
     <path d="M${line}" fill="none" stroke="${color}" stroke-width="3.6" stroke-linejoin="round"/>
-    <circle cx="134" cy="${y(values.at(-1)!)}" r="4" fill="#ffffff"/>`;
+    <circle cx="134" cy="${y(values.at(-1)!)}" r="4" fill="${marker}"/>`;
 }
 
 function column(fraction: number, color: string): string {
@@ -82,14 +76,27 @@ function chartValue(number: string, unit: string, color: string): string {
 }
 
 export function renderKey(metric: Metric, settings: Settings, values: number[], status?: Status): string {
-  const color = colors[metric];
   const label = caption(metric, settings);
   const labelWidth = Array.from(label).reduce((width, ch) => width + (ch > "~" || "MW".includes(ch) ? 1 : 0.75), 0);
   const escaped = label.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  const rate = metric === "disk" || metric === "network";
+  const rate = isRate(metric);
   const scale = rate ? Math.max(1000, ...values) : 100;
   const value = values.at(-1);
   const [number, unit] = value === undefined ? ["--", ""] : rate ? formatRate(value) : [String(Math.round(value)), "%"];
+
+  const palette = colorSettings(metric, settings);
+  let highlight: string | undefined;
+  if (palette.error) {
+    status = "error";
+  } else if (palette.colorMode === "fixed") {
+    highlight = palette.fixedColor;
+  } else if (palette.colorMode === "severity" && value !== undefined && !status) {
+    const reading = rate ? value / 1_000_000 : value;
+    if (reading > palette.criticalThreshold) highlight = palette.criticalColor;
+    else if (reading > palette.warningThreshold) highlight = palette.warningColor;
+    else highlight = palette.normalColor;
+  }
+  const color = highlight ?? defaultColors[metric];
 
   let body: string;
   if (status === "offline" || status === "error") {
@@ -100,13 +107,13 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
       <text x="52" y="${rate ? 87 : 103}" font-size="${size}">${number}${rate ? "" : unit}</text>
       ${rate ? `<text x="52" y="115" font-size="23" fill="${color}">${unit}</text>` : ""}`;
   } else {
-    body = chart(values, scale, color) + chartValue(number, unit, color);
+    body = chart(values, scale, color, highlight) + chartValue(number, unit, color);
   }
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
     <rect width="144" height="144" fill="#0a1322"/>
     <g transform="translate(10 7)">${glyph(metric, color)}</g>
-    <g font-family="Helvetica" font-weight="bold" fill="#f6f9ff">
+    <g font-family="Helvetica" font-weight="bold" fill="${highlight ?? "#f6f9ff"}">
       <text x="41" y="28" font-size="${Math.min(24, Math.floor(96 / labelWidth))}" fill="${color}">${escaped}</text>
       <g text-anchor="middle">${body}</g>
     </g>

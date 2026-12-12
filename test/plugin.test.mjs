@@ -62,7 +62,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     cpu: [{}, /^CPU\d+%$/],
     memory: [{}, /^RAM\d+%$/],
     disk: [{}, /^DISK[\d.]+[kMGT]?B\/s$/],
-    network: [{ direction: "input" }, /^DOWN[\d.]+[kMGT]?B\/s$/],
+    network: [{ direction: "input", colorMode: "fixed", fixedColor: "#39baff" }, /^DOWN[\d.]+[kMGT]?B\/s$/],
     "network-up": [{ direction: "output", view: "column" }, /^UP[\d.]+[kMGT]?B\/s$/],
     volume: [{}, /^STARTUP\d+%$/],
     "volume-missing": [{ volume: "/Volumes/NoSuchTestMount" }, /OFFLINE$/],
@@ -74,16 +74,21 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     const svg = image(message);
     if (svg.includes("--")) continue;
     assert.match(svg.replace(/<[^>]+>|\s/g, ""), keys[message.context][1]);
+    if (message.context === "network") assert.match(svg, /stroke="#39baff"/);
+    if (message.context === "network-up") assert.doesNotMatch(svg, /#39baff/);
     waiting.delete(message.context);
   }
 
   send("keyDown", "network");
-  assert.deepEqual((await next("setSettings", "network")).payload, { direction: "input", view: "column" });
-  assert.doesNotMatch(image(await next("setImage", "network")), /<circle/);
-  send("didReceiveSettings", "network-up", { direction: "total", view: "chart" });
+  assert.deepEqual((await next("setSettings", "network")).payload, { ...keys.network[0], view: "column" });
+  const column = image(await next("setImage", "network"));
+  assert.doesNotMatch(column, /<circle/);
+  assert.match(column, /<rect [^>]*fill="#39baff"/);
+  send("didReceiveSettings", "network-up", { direction: "total", view: "chart", colorMode: "fixed", fixedColor: "#ff7820" });
   const changed = image(await next("setImage", "network-up"));
   assert.match(changed, />NET</);
   assert.match(changed, /<circle/);
+  assert.match(changed, /fill="#ff7820"/);
 
   send("propertyInspectorDidAppear", "volume");
   assert.ok((await next("sendToPropertyInspector", "volume")).payload.volumes.includes("/"));

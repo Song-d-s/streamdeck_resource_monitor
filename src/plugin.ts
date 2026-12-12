@@ -7,9 +7,8 @@ import streamDeck, {
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
 import { historyLength, renderKey } from "./key.ts";
-import {
-  makeReader, metrics, type MacCounters, type Metric, type Reader, type Sample, type Settings, type Status,
-} from "./metrics.ts";
+import { makeReader, type MacCounters, type Reader, type Sample, type Status } from "./metrics.ts";
+import { metrics, type Metric, type Settings } from "./settings.ts";
 
 const mac: MacCounters = require("./macos.node");
 
