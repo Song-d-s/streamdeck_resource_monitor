@@ -65,6 +65,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     gpu: [{}, /^GPU(?:\d+%|N\/A)$/],
     ane: [{ view: "column" }, /^ANE(?:[\d.]+m?W|N\/A)$/],
     memory: [{}, /^RAM\d+%$/],
+    pressure: [{}, /^MEMORYPRESSURE(?:NORMAL|WARNING|CRITICAL)$|^MEMORYN\/A$/],
     disk: [{}, /^DISK[\d.]+[kMGT]?B\/s$/],
     network: [{ direction: "input", colorMode: "fixed", fixedColor: "#39baff" }, /^DOWN[\d.]+[kMGT]?B\/s$/],
     "network-up": [{ direction: "output", view: "column" }, /^UP[\d.]+[kMGT]?B\/s$/],

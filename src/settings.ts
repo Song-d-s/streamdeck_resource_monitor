@@ -1,4 +1,6 @@
-export const metrics = ["cpu", "gpu", "ane", "memory", "disk", "network", "volume", "timemachine"] as const;
+import type { Status } from "./metrics.ts";
+
+export const metrics = ["cpu", "gpu", "ane", "memory", "pressure", "disk", "network", "volume", "timemachine"] as const;
 export type Metric = (typeof metrics)[number];
 export type CoreGroup = "all" | "performance" | "efficiency";
 export type Settings = {
@@ -26,6 +28,7 @@ export const defaultColors: Record<Metric, string> = {
   gpu: "#afe96a",
   ane: "#f593ef",
   memory: "#bc9aff",
+  pressure: "#59e68c",
   disk: "#ffbb60",
   network: "#59e6a6",
   volume: "#ff8ea8",
@@ -36,6 +39,10 @@ export function isRate(metric: Metric): boolean {
   return metric === "disk" || metric === "network";
 }
 
+export function isStatusKey(metric: Metric): boolean {
+  return metric === "timemachine" || metric === "pressure";
+}
+
 export function colorSettings(metric: Metric, settings: Settings) {
   const unit = isRate(metric) ? "MB/s" : metric === "ane" ? "W" : "%";
   const {
@@ -44,8 +51,11 @@ export function colorSettings(metric: Metric, settings: Settings) {
     warningThreshold = unit === "W" ? 0.8 : 80, criticalThreshold = unit === "W" ? 0.9 : 90,
   } = settings;
   // Time Machine keys saved with v1.2 used progress thresholds for dynamic colors.
-  const colorMode = metric === "timemachine" && savedMode === "severity" ? "status" : savedMode;
-  const statusColors = metric === "timemachine" && colorMode === "status" ? {
+  const colorMode = (isStatusKey(metric) && savedMode === "severity") || (metric === "pressure" && savedMode === "default")
+    ? "status" : savedMode;
+  const statusColors: Partial<Record<Status, string>> | undefined = colorMode !== "status" ? undefined
+    : metric === "pressure" ? { normal: normalColor, warning: warningColor, critical: criticalColor }
+    : metric === "timemachine" ? {
     idle: settings.idleColor ?? "#a9b8cd",
     preparing: settings.preparingColor ?? "#ffdb45",
     copying: settings.copyingColor ?? defaultColors.timemachine,
@@ -61,7 +71,7 @@ export function colorSettings(metric: Metric, settings: Settings) {
 
   let error = "";
   if (colorMode === "status" && !statusColors) {
-    error = "Status colors are only available for Time Machine.";
+    error = "Status colors are only available for status keys.";
   } else if (colors.some(color => typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color))) {
     error = "Choose a valid color for each swatch.";
   } else if (colorMode === "severity") {

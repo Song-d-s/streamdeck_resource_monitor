@@ -8,7 +8,7 @@ import streamDeck, {
 } from "@elgato/streamdeck";
 import { historyLength, renderKey } from "./key.ts";
 import { makeReader, type MacCounters, type Reader, type Sample, type Status } from "./metrics.ts";
-import { metrics, type Metric, type Settings } from "./settings.ts";
+import { isStatusKey, metrics, type Metric, type Settings } from "./settings.ts";
 
 const mac: MacCounters = require("./macos.node");
 
@@ -78,7 +78,7 @@ async function sample(source: Source) {
   } else {
     source.status = undefined;
     source.history.push(value);
-    const limit = source.metric === "timemachine" ? 1 : historyLength;
+    const limit = isStatusKey(source.metric) ? 1 : historyLength;
     if (source.history.length > limit) source.history.shift();
   }
   for (const display of visible.values()) {
@@ -133,7 +133,7 @@ class ResourceAction extends SingletonAction<Settings> {
   override async onKeyDown({ action }: KeyDownEvent<Settings>) {
     const display = visible.get(action.id);
     if (!display) return;
-    if (this.metric === "timemachine") {
+    if (isStatusKey(this.metric)) {
       delete display.image;
       return sample(display.source);
     }

@@ -1,7 +1,7 @@
 # Mac Resource Monitor
 
-One Elgato Stream Deck plugin with seven macOS resource meters and a Time Machine
-status key. **Press a meter** to switch it between a scrolling 60-second chart
+One Elgato Stream Deck plugin with macOS resource meters and status keys.
+**Press a meter** to switch it between a scrolling 60-second chart
 and a single vertical column. Each meter remembers its own view.
 
 ![CPU, memory, disk, network and startup volume with sample values, as time charts above and columns below](preview.png)
@@ -24,6 +24,7 @@ monitoring service or Node.js installation is needed to use it.
 | GPU Usage | GPU utilization | Chart or column |
 | Neural Engine Power | Average Apple Neural Engine power in mW or W | Chart or column |
 | Memory Usage | Estimated physical RAM in use, not memory pressure | Chart or column |
+| Memory Pressure | macOS memory pressure level | Colors by status, press to refresh |
 | Disk Activity | Aggregate block storage throughput | Read + write, read, or write |
 | Network Activity | Wi-Fi and Ethernet throughput | Download + upload, download, or upload |
 | Volume Usage | Percentage of capacity used | Startup disk or a mounted volume |
@@ -56,6 +57,16 @@ of 1 W. A full column indicates a recent peak, not maximum capacity.
 These keys don't require administrator access. A reading of `N/A` means the
 Mac or macOS version doesn't expose a supported counter. This is different
 from an idle reading of `0%` or `0 mW`. Intel Macs can still use **All cores**.
+
+## Memory pressure
+
+**Memory Pressure** shows the system's own level: **Normal** (green),
+**Warning** (yellow) or **Critical** (red). The label and one to three lit
+segments distinguish the levels even with a fixed color. Choose **By status**
+to customize the colors. Unlike **Memory Usage**, this key does not treat
+a high percentage of RAM in use as evidence of pressure.
+
+![Normal, warning and critical memory pressure](pressure-preview.png)
 
 ## Time Machine
 

@@ -1,4 +1,4 @@
-import type { Status } from "./metrics.ts";
+import { memoryLevels, type Status } from "./metrics.ts";
 import { colorSettings, defaultColors, isRate, type Metric, type Settings } from "./settings.ts";
 
 export const historyLength = 60;
@@ -9,6 +9,7 @@ const paths = {
   gpu: "M2 5h20v13H2z M6 18v3h9v-3M8 8a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7M15 10h3m-3 3h3",
   ane: "M5 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M5 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M19 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M5 8v8M7.5 6.5l9 4.5m0 2-9 4.5",
   memory: "M2 6h20v11H2z M6 10v3m4-3v3m4-3v3m4-3v3M5 17v2m4-2v2m6-2v2m4-2v2",
+  pressure: "M3 18a10 10 0 1 1 18 0H3z M12 14l5-6M5 12h2m5-7v2",
   disk: "M2 14l4-10h12l4 10v6H2z M2 14h20M6 17h1m3 0h1",
   network: "M7 20V4M2 9l5-5 5 5M17 4v16m-5-5 5 5 5-5",
   volume: "M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0",
@@ -29,6 +30,7 @@ function caption(metric: Metric, { cores = "all", direction = "total", volume = 
     case "gpu": return "GPU";
     case "ane": return "ANE";
     case "memory": return "RAM";
+    case "pressure": return "MEMORY";
     case "timemachine": return "BACKUP";
     case "disk": return { total: "DISK", input: "READ", output: "WRITE" }[direction];
     case "network": return { total: "NET", input: "DOWN", output: "UP" }[direction];
@@ -80,6 +82,16 @@ function chartValue(number: string, unit: string, color: string): string {
     <text x="${75 + 10 * digits}" y="69" font-size="20" fill="${color}">${unit}</text>`;
 }
 
+function pressureStatus(levels: readonly string[], status: Status | undefined, color: string): string {
+  const level = levels.findIndex(name => name === status);
+  const label = level < 0 ? "--" : status!.toUpperCase();
+  const step = 128 / levels.length;
+  const bars = levels.map((_, i) => `<rect x="${10 + i * step}" y="111" width="${step - 4}" height="16"
+    rx="4" fill="${i <= level ? color : "#25354a"}"/>`).join("");
+  return `<text x="72" y="57" font-size="18">PRESSURE</text>
+    <text x="72" y="93" font-size="${Math.min(27, Math.floor(178 / label.length))}">${label}</text>${bars}`;
+}
+
 function backupProgress(value: number | undefined, status: Status | undefined, color: string): string {
   if (status || value === undefined) {
     const phase = status && status !== "waiting" ? status.toUpperCase() : "--";
@@ -112,7 +124,7 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
     highlight = palette.fixedColor;
   } else if (palette.statusColors) {
     const phase = status ?? (value === undefined ? "waiting" : "copying");
-    if (phase !== "waiting" && phase !== "offline" && phase !== "unavailable") highlight = palette.statusColors[phase];
+    highlight = palette.statusColors[phase];
   } else if (palette.colorMode === "severity" && value !== undefined && !status) {
     const reading = rate ? value / 1_000_000 : value;
     if (reading > palette.criticalThreshold) highlight = palette.criticalColor;
@@ -124,6 +136,8 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
   let body: string;
   if (status === "offline" || status === "error" || status === "unavailable") {
     body = `<text x="72" y="94" font-size="25">${status === "unavailable" ? "N/A" : status.toUpperCase()}</text>`;
+  } else if (metric === "pressure") {
+    body = pressureStatus(memoryLevels, status, color);
   } else if (metric === "timemachine") {
     body = backupProgress(value, status, color);
   } else if (settings.view === "column") {

@@ -15,7 +15,8 @@ type CoreTypes = (Exclude<CoreGroup, "all"> | undefined)[];
 type CpuUsage = Record<CoreGroup, number | "waiting" | "unavailable">;
 export type Sample = number | Rates | CpuUsage;
 type BackupPhase = "idle" | "preparing" | "copying" | "finishing" | "stopping";
-export type Status = "waiting" | "unavailable" | "offline" | "error" | BackupPhase;
+export const memoryLevels = ["normal", "warning", "critical"] as const;
+export type Status = "waiting" | "unavailable" | "offline" | "error" | BackupPhase | (typeof memoryLevels)[number];
 export type Reader = () => Sample | Status | Promise<Sample | Status>;
 
 export type MacCounters = {
@@ -23,6 +24,7 @@ export type MacCounters = {
   gpuPercent(): number | null;
   createAneEnergyReader(): (() => number) | null;
   memoryUsed(): number;
+  memoryPressure(): number | null;
   disk(): Counters;
   network(): Counters;
   mounts(): string[];
@@ -127,6 +129,18 @@ export function makeReader(mac: MacCounters, metric: Metric, volume: string): Re
     }
     case "memory":
       return () => Math.min(100, (100 * mac.memoryUsed()) / totalmem());
+    case "pressure":
+      return () => {
+        // The kernel returns DISPATCH_MEMORYPRESSURE flags, not a percentage.
+        const level = mac.memoryPressure();
+        switch (level) {
+          case null: return "unavailable";
+          case 1: return "normal";
+          case 2: return "warning";
+          case 4: return "critical";
+          default: throw new Error(`Unknown memory pressure level: ${level}`);
+        }
+      };
     case "disk":
       return delta(mac.disk, rates);
     case "network":
