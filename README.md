@@ -174,6 +174,13 @@ icon, label, value and graph. On resource meters, **By severity** changes all
 four together using the latest reading, even when an older peak is still
 visible in the time chart.
 
+**Alert delay** defaults to **Immediate**. Choose 5, 10, 30 or 60 seconds to
+ignore short spikes. Warning and critical colors each require continuous
+readings above their own limit. Colors recover immediately when the reading
+falls, and the live number and graph are never delayed. Each key and heatmap
+tile tracks its own delay. A missing reading or a change of top app resets
+the timer. Status colors and the once-a-minute Backup Age key aren't delayed.
+
 ![CPU keys in both views: normal green, warning yellow, critical red and a fixed purple](color-preview.png)
 
 | Level | CPU, GPU, memory and volume | Disk and network | Neural Engine |

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { build } from "plist";
+import { Alerts } from "../src/alerts.ts";
 import { historyWindow, record } from "../src/history.ts";
 import { formatRate, renderKey } from "../src/key.ts";
 import {
@@ -314,6 +315,45 @@ test("legacy Time Machine severity settings use status colors, not progress thre
   assert.equal(renderKey("timemachine", legacy, [95]), renderKey("timemachine", current, [95]));
   assert.equal(renderKey("timemachine", legacy, [], "idle"), renderKey("timemachine", current, [], "idle"));
   assert.equal(valueColor(renderKey("cpu", legacy, [95])), legacy.criticalColor);
+});
+
+test("alert delay times warning and critical independently and recovers immediately", () => {
+  const alerts = new Alerts();
+  const color = (at, value) => {
+    alerts.sample(at);
+    const svg = renderKey("cpu", { colorMode: "severity", alertSeconds: 5 }, [value], undefined, undefined, alerts);
+    assert.ok(svg.includes(`>${value}%<`));
+    return valueColor(svg);
+  };
+  const green = "#59e68c", yellow = "#ffdb45", red = "#ff5555";
+  assert.equal(color(0, 95), green);
+  assert.equal(color(1000, 80), green);
+  assert.equal(color(2000, 88), green);
+  assert.equal(color(4500, 95), green);
+  assert.equal(color(6999, 95), green);
+  assert.equal(color(7000, 95), yellow);
+  assert.equal(color(9499, 95), yellow);
+  assert.equal(color(9500, 95), red);
+  assert.equal(color(9600, 90), yellow);
+  assert.equal(color(9700, 80), green);
+});
+
+test("a new top app, a sampling gap and missing heatmap data restart only the applicable delays", () => {
+  const alerts = new Alerts();
+  const frame = (at, app, second = 99) => {
+    alerts.sample(at, app);
+    const cores = [{ id: 0, usage: 95 }, { id: 1, usage: second }];
+    const svg = renderKey("heatmap", { alertSeconds: 5 }, [95], undefined, { cores }, alerts);
+    return [...svg.matchAll(/<rect [^>]*rx="3" fill="([^"]+)"/g)].map(match => match[1]);
+  };
+  const green = "#59e68c", red = "#ff5555";
+  frame(0, "A");
+  frame(2500, "A", "waiting");
+  assert.deepEqual(frame(5000, "A"), [red, green]);
+  assert.deepEqual(frame(6000, "B"), [green, green]);
+  frame(8500, "B");
+  assert.deepEqual(frame(11000, "B"), [red, red]);
+  assert.deepEqual(frame(20000, "B"), [green, green]);
 });
 
 test("severity follows the latest unrounded percentage, strictly above each limit", () => {

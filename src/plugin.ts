@@ -8,6 +8,7 @@ import streamDeck, {
   type WillAppearEvent,
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
+import { Alerts } from "./alerts.ts";
 import { historyWindow, record, type HistoryEntry } from "./history.ts";
 import { renderKey } from "./key.ts";
 import { makeReader, type MacCounters, type Reader, type Sample, type Status } from "./metrics.ts";
@@ -32,6 +33,7 @@ type Display = {
   action: KeyAction<Settings>;
   settings: Settings;
   source: Source;
+  alerts: Alerts;
   image?: string;
   endPress?: ReturnType<typeof beginPress>;
 };
@@ -42,7 +44,11 @@ let timer: NodeJS.Timeout | undefined;
 function draw(display: Display) {
   const { action, source, settings } = display;
   const { values, status } = historyWindow(source.history, settings);
-  const svg = renderKey(display.metric, settings, values, source.status ?? status, source.latest);
+  const latest = source.latest;
+  const entry = source.history.at(-1);
+  if (source.status || status || !entry) display.alerts.reset();
+  else display.alerts.sample(entry.at, typeof latest === "object" && "app" in latest ? latest.app : undefined);
+  const svg = renderKey(display.metric, settings, values, source.status ?? status, latest, display.alerts);
   if (svg === display.image) return;
   display.image = svg;
   action.setImage(`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`).catch(error => {
@@ -90,7 +96,7 @@ function watch(metric: Metric, action: KeyAction<Settings>, settings: Settings) 
   const source: Source = shared?.source ?? {
     metric: sourceMetric, target, history: [], status: "waiting", pending: false,
   };
-  const display = { metric, action, settings, source };
+  const display = { metric, action, settings, source, alerts: new Alerts() };
   visible.set(action.id, display);
   draw(display);
   if (!shared) void sample(source);

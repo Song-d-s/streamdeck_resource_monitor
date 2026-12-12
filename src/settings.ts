@@ -8,6 +8,7 @@ export type Metric = (typeof metrics)[number];
 export type SourceMetric = Exclude<Metric, "heatmap">;
 export type CoreGroup = "all" | "performance" | "efficiency";
 export const historyMinutes = [1, 5, 15, 60] as const;
+export const alertDelays = [0, 5, 10, 30, 60] as const;
 export type Settings = {
   view?: "chart" | "column";
   historyMinutes?: (typeof historyMinutes)[number];
@@ -27,6 +28,7 @@ export type Settings = {
   seriousColor?: string;
   warningThreshold?: number;
   criticalThreshold?: number;
+  alertSeconds?: (typeof alertDelays)[number];
   idleColor?: string;
   preparingColor?: string;
   copyingColor?: string;
@@ -83,6 +85,7 @@ function limits(metric: Metric, settings: Settings) {
 
 export function colorSettings(metric: Metric, settings: Settings) {
   const { unit, warning, critical } = limits(metric, settings);
+  const alertSeconds = metric === "backupage" ? 0 : settings.alertSeconds ?? 0;
   const {
     colorMode: savedMode = "default", fixedColor = defaultColors[metric],
     normalColor = "#59e68c", warningColor = "#ffdb45", criticalColor = "#ff5555",
@@ -132,7 +135,12 @@ export function colorSettings(metric: Metric, settings: Settings) {
       error = unit === "%" ? "Enter two percentages from 0 to 100." : `Enter two non-negative values in ${unit}.`;
     } else if (warningThreshold >= criticalThreshold) {
       error = "Warning must be lower than critical.";
+    } else if (!alertDelays.includes(alertSeconds)) {
+      error = "Choose a valid alert delay.";
     }
   }
-  return { colorMode, fixedColor, statusColors, normalColor, warningColor, criticalColor, warningThreshold, criticalThreshold, unit, error };
+  return {
+    colorMode, fixedColor, statusColors, normalColor, warningColor, criticalColor,
+    warningThreshold, criticalThreshold, alertSeconds, unit, error,
+  };
 }

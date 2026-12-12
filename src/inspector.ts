@@ -1,4 +1,4 @@
-import { colorSettings, historyMinutes, isPressure, isRate, isStatusKey, metrics, refreshOnPress, type Settings } from "./settings.ts";
+import { alertDelays, colorSettings, historyMinutes, isPressure, isRate, isStatusKey, metrics, refreshOnPress, type Settings } from "./settings.ts";
 import { holdMs, shortcut } from "./shortcuts.ts";
 
 type ActionInfo = { action: string; payload: { settings: Settings } };
@@ -27,6 +27,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   const fixedColor = document.querySelector<HTMLInputElement>('input[name="fixedColor"]')!;
   const statusColors = document.querySelector<HTMLElement>("#statusColors")!;
   const severity = document.querySelector<HTMLElement>("#severity")!;
+  const delay = document.querySelector<HTMLSelectElement>("#alertSeconds")!;
   const warning = document.querySelector<HTMLInputElement>("#warningThreshold")!;
   const critical = document.querySelector<HTMLInputElement>("#criticalThreshold")!;
   const colorError = document.querySelector<HTMLElement>("#colorError")!;
@@ -34,6 +35,10 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   let mounts = ["/"];
 
   document.querySelector("#hold")!.textContent = `Hold for ${holdMs / 1000} s to open ${shortcut(metric).label}.`;
+  document.querySelector<HTMLElement>("#delay")!.hidden = metric === "backupage";
+  for (const seconds of alertDelays) {
+    delay.add(new Option(seconds ? `${seconds} seconds` : "Immediate", String(seconds)));
+  }
   if (!refreshOnPress(metric) && metric !== "heatmap") {
     document.querySelector<HTMLElement>("#history")!.hidden = false;
     for (const minutes of historyMinutes) {
@@ -112,6 +117,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
       }
     }
     severity.hidden = palette.colorMode !== "severity";
+    delay.value = String(palette.alertSeconds);
     warning.max = critical.max = palette.unit === "%" ? "100" : "";
     for (const name of ["normalColor", "warningColor", "criticalColor"] as const) {
       severity.querySelector<HTMLInputElement>(`#${name}`)!.value = palette[name];
@@ -171,6 +177,14 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   controls.onchange = ({ target }) => {
     if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement) {
       const next = { ...settings, [target.name]: target.value };
+      if (target === delay) {
+        const seconds = alertDelays.find(value => value === Number(delay.value));
+        if (seconds === undefined) {
+          colorError.textContent = "Choose a valid alert delay.";
+          return;
+        }
+        next.alertSeconds = seconds;
+      }
       if (target === history) {
         const minutes = historyMinutes.find(value => value === Number(history.value));
         if (!minutes) {
