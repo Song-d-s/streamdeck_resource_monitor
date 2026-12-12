@@ -68,6 +68,24 @@
       <label class="label" for="direction">Measure</label>
       <select id="direction" name="direction"></select>
     </div>
+    <div id="internet" hidden>
+      <div class="row">
+        <label class="label" for="probe">Ping target</label>
+        <select id="probe" name="probe">
+          <option value="off">Off (no traffic)</option>
+          <option value="cloudflare">Cloudflare (1.1.1.1)</option>
+          <option value="google">Google (8.8.8.8)</option>
+        </select>
+      </div>
+      <div class="row">
+        <label class="label" for="quality">Measure</label>
+        <select id="quality" name="quality">
+          <option value="latency">Latency</option>
+          <option value="jitter">Jitter</option>
+          <option value="loss">Packet loss</option>
+        </select>
+      </div>
+    </div>
     <div class="row" id="tiles" hidden>
       <label class="label" for="tileLabel">Tile labels</label>
       <select id="tileLabel" name="tileLabel">

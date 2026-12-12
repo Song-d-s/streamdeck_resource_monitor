@@ -17,11 +17,12 @@ export type CoreLoad = { id: number; group: CoreTypes[number]; usage: Load };
 type CpuUsage = Record<CoreGroup, Load> & { cores: CoreLoad[] };
 type ProcessTimes = Record<string, { name: string; seconds: number }>;
 type TopApp = { app: string; percent: number };
-export type Sample = number | Rates | CpuUsage | TopApp;
+type Quality = { latency: number | "timeout"; jitter: number | "waiting" | "timeout"; loss: number };
+export type Sample = number | Rates | CpuUsage | TopApp | Quality;
 type BackupPhase = "idle" | "preparing" | "copying" | "finishing" | "stopping";
 export const memoryLevels = ["normal", "warning", "critical"] as const;
 export const thermalLevels = ["nominal", "fair", "serious", "critical"] as const;
-export type Status = "waiting" | "unavailable" | "offline" | "error" | BackupPhase
+export type Status = "waiting" | "unavailable" | "offline" | "error" | "off" | "timeout" | BackupPhase
   | (typeof memoryLevels)[number] | (typeof thermalLevels)[number];
 export type Reader = () => Sample | Status | Promise<Sample | Status>;
 
@@ -153,7 +154,52 @@ export function timeMachineStatus(xml: string): number | BackupPhase {
   return "copying";
 }
 
-export function makeReader(mac: MacCounters, metric: SourceMetric, volume: string): Reader {
+export function pingTime(stdout: string): number {
+  const match = stdout.match(/min\/avg\/max\/stddev = [\d.]+\/(\d+(?:\.\d+)?)\//);
+  if (!match) throw new Error("Missing round-trip time in ping output");
+  return Number(match[1]);
+}
+
+async function ping(address: "1.1.1.1" | "8.8.8.8"): Promise<number | null> {
+  try {
+    const { stdout } = await execFileAsync("/sbin/ping", ["-n", "-q", "-c", "1", "-t", "1", address], {
+      timeout: 2000, env: { LC_ALL: "C" },
+    });
+    return pingTime(stdout);
+  } catch (error) {
+    // macOS ping exits with 2 when the echo request got no reply.
+    if (error instanceof Error && "code" in error && error.code === 2) return null;
+    throw error;
+  }
+}
+
+export function qualityReader(probe: () => Promise<number | null>): Reader {
+  const samples: (number | null)[] = [];
+  return async (): Promise<Quality> => {
+    const latency = await probe();
+    samples.push(latency);
+    if (samples.length > 60) samples.shift();
+    let lost = 0;
+    let difference = 0;
+    let pairs = 0;
+    let previous: number | null = null;
+    for (const sample of samples) {
+      if (sample === null) lost++;
+      else if (previous !== null) {
+        difference += Math.abs(sample - previous);
+        pairs++;
+      }
+      previous = sample;
+    }
+    return {
+      latency: latency ?? "timeout",
+      jitter: latency === null ? "timeout" : pairs ? difference / pairs : "waiting",
+      loss: 100 * lost / samples.length,
+    };
+  };
+}
+
+export function makeReader(mac: MacCounters, metric: SourceMetric, target: string): Reader {
   switch (metric) {
     case "cpu": {
       const types = mac.cpuCoreTypes();
@@ -201,6 +247,11 @@ export function makeReader(mac: MacCounters, metric: SourceMetric, volume: strin
       return delta(mac.disk, rates);
     case "network":
       return delta(mac.network, rates);
+    case "internet":
+      if (target === "off") return () => "off";
+      if (target === "cloudflare") return qualityReader(() => ping("1.1.1.1"));
+      if (target === "google") return qualityReader(() => ping("8.8.8.8"));
+      throw new Error("Unknown Internet Quality target");
     case "timemachine":
       return async () => {
         const { stdout } = await execFileAsync("/usr/bin/tmutil", ["status", "-X"], { timeout: 4000 });
@@ -208,8 +259,8 @@ export function makeReader(mac: MacCounters, metric: SourceMetric, volume: strin
       };
     case "volume":
       return async () => {
-        if (!mac.mounts().includes(volume)) return "offline";
-        const { blocks, bavail } = await statfs(volume);
+        if (!mac.mounts().includes(target)) return "offline";
+        const { blocks, bavail } = await statfs(target);
         if (blocks <= 0) throw new Error("Volume has no reported capacity");
         // APFS shares its free space across the system and data volumes.
         return 100 * (1 - Math.max(0, Math.min(bavail, blocks)) / blocks);

@@ -28,6 +28,7 @@ test("holding a settings key opens its specific pane, not a backup or disk opera
   t.mock.timers.enable({ apis: ["setTimeout"] });
   for (const [metric, pane] of [
     ["network", "com.apple.Network-Settings.extension"],
+    ["internet", "com.apple.Network-Settings.extension"],
     ["volume", "com.apple.settings.Storage"],
     ["timemachine", "com.apple.Time-Machine-Settings.extension"],
   ]) {
@@ -109,6 +110,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     disk: [{}, /^DISK[\d.]+[kMGT]?B\/s$/],
     network: [{ direction: "input", colorMode: "fixed", fixedColor: "#39baff" }, /^DOWN[\d.]+[kMGT]?B\/s$/],
     "network-up": [{ direction: "output", view: "column" }, /^UP[\d.]+[kMGT]?B\/s$/],
+    internet: [{}, /^PINGOFF$/],
     volume: [{}, /^STARTUP\d+%$/],
     "volume-missing": [{ volume: "/Volumes/NoSuchTestMount" }, /OFFLINE$/],
     timemachine: [{}, /^BACKUP(IDLE|PREPARING|(?:\d+%)?COPYING|FINISHING|STOPPING)$/],

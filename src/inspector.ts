@@ -19,6 +19,8 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   const cores = document.querySelector<HTMLSelectElement>("#cores")!;
   const tileLabel = document.querySelector<HTMLSelectElement>("#tileLabel")!;
   const direction = document.querySelector<HTMLSelectElement>("#direction")!;
+  const probe = document.querySelector<HTMLSelectElement>("#probe")!;
+  const quality = document.querySelector<HTMLSelectElement>("#quality")!;
   const volume = document.querySelector<HTMLSelectElement>("#volume")!;
   const colorMode = document.querySelector<HTMLSelectElement>("#colorMode")!;
   const fixedColor = document.querySelector<HTMLInputElement>('input[name="fixedColor"]')!;
@@ -44,8 +46,9 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     document.querySelector("#scale")!.textContent = "Power, not utilization. Scale follows the 60-second peak (minimum 1 W).";
   } else if (metric === "swap") {
     document.querySelector("#scale")!.textContent = "Swap in use. Scale follows the 60-second peak (minimum 1 GiB).";
-  } else {
-    warning.max = critical.max = "100";
+  } else if (metric === "internet") {
+    document.querySelector<HTMLElement>("#internet")!.hidden = false;
+    document.querySelector("#scale")!.textContent = "Selecting a target sends one ping per second while visible. Jitter and loss use the last 60 attempts.";
   }
   if (metric === "cpu") {
     document.querySelector<HTMLElement>("#processor")!.hidden = false;
@@ -98,6 +101,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
       }
     }
     severity.hidden = palette.colorMode !== "severity";
+    warning.max = critical.max = palette.unit === "%" ? "100" : "";
     for (const name of ["normalColor", "warningColor", "criticalColor"] as const) {
       severity.querySelector<HTMLInputElement>(`#${name}`)!.value = palette[name];
     }
@@ -116,6 +120,8 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     cores.value = settings.cores ?? "all";
     tileLabel.value = settings.tileLabel ?? "usage";
     direction.value = settings.direction ?? "total";
+    probe.value = settings.probe ?? "off";
+    quality.value = settings.quality ?? "latency";
     updateColors();
     if (metric !== "volume") return;
     const selected = settings.volume ?? "/";
@@ -153,6 +159,10 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   controls.onchange = ({ target }) => {
     if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement) {
       const next = { ...settings, [target.name]: target.value };
+      if (target === quality) {
+        delete next.warningThreshold;
+        delete next.criticalThreshold;
+      }
       if (statusColors.contains(target)) next.colorMode = "status";
       if (target === warning || target === critical) {
         // Read the pair together so users can move both limits past the old critical threshold.

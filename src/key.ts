@@ -16,6 +16,7 @@ const paths = {
   thermal: "M7 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0M10 9v9m7-13h3m-3 4h2m-2 4h3",
   disk: "M2 14l4-10h12l4 10v6H2z M2 14h20M6 17h1m3 0h1",
   network: "M7 20V4M2 9l5-5 5 5M17 4v16m-5-5 5 5 5-5",
+  internet: "M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2q-8 10 0 20 8-10 0-20",
   volume: "M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0",
   timemachine: "M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2",
 };
@@ -28,7 +29,7 @@ export function icon(name: keyof typeof paths, size: number): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24">${glyph(name, "#ffffff")}</svg>`;
 }
 
-function caption(metric: Metric, { cores = "all", tileLabel, direction = "total", volume = "/" }: Settings): string {
+function caption(metric: Metric, { cores = "all", tileLabel, direction = "total", quality = "latency", volume = "/" }: Settings): string {
   switch (metric) {
     case "cpu": return { all: "CPU", performance: "P-CORES", efficiency: "E-CORES" }[cores];
     case "heatmap": return tileLabel === "id" ? "CPU ID" : "CPU %";
@@ -42,6 +43,7 @@ function caption(metric: Metric, { cores = "all", tileLabel, direction = "total"
     case "timemachine": return "BACKUP";
     case "disk": return { total: "DISK", input: "READ", output: "WRITE" }[direction];
     case "network": return { total: "NET", input: "DOWN", output: "UP" }[direction];
+    case "internet": return { latency: "PING", jitter: "JITTER", loss: "LOSS" }[quality];
     case "volume": {
       if (volume === "/") return "STARTUP";
       const name = volume.slice(volume.lastIndexOf("/") + 1).normalize().toUpperCase();
@@ -60,11 +62,15 @@ export function formatRate(value: number, units = ["B/s", "kB/s", "MB/s", "GB/s"
   return [value.toFixed(precision), units[unit]!];
 }
 
-function formatValue(metric: Metric, value: number | undefined): [string, string] {
+function formatValue(metric: Metric, value: number | undefined, settings: Settings): [string, string] {
   if (value === undefined) return ["--", ""];
   if (isRate(metric)) return formatRate(value);
   if (metric === "ane") return formatRate(value * 1000, ["mW", "W"]);
   if (metric === "swap") return formatRate(value * 1024 ** 3, ["B", "KiB", "MiB", "GiB", "TiB"], 1024);
+  if (metric === "internet") {
+    if (settings.quality === "loss") return [String(Math.round(value * 10) / 10), "%"];
+    return [value.toFixed(value < 10 ? 1 : 0), "ms"];
+  }
   return [String(Math.round(value)), "%"];
 }
 
@@ -90,7 +96,7 @@ function column(fraction: number, color: string): string {
 }
 
 function chartValue(number: string, unit: string, color: string): string {
-  if (!unit || unit === "%") return `<text x="72" y="71" font-size="46">${number}${unit}</text>`;
+  if (!unit || unit === "%") return `<text x="72" y="71" font-size="${number.length === 4 ? 36 : 46}">${number}${unit}</text>`;
   // Some SVG renderers ignore font sizes inside tspan. Center the two text runs separately.
   const digits = number.includes(".") ? 3.5 : number.length;
   const unitWidth = unit.length === 1 ? 20 : unit === "mW" || unit === "B/s" ? 32 : 46;
@@ -192,12 +198,13 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
   const label = caption(metric, settings);
   const escaped = escapeText(label);
   const rate = isRate(metric);
-  const scaled = rate || metric === "ane" || metric === "swap";
-  const scale = scaled ? Math.max(rate ? 1000 : 1, ...values) : 100;
-  const value = values.at(-1);
-  const [number, unit] = formatValue(metric, value);
-
   const palette = colorSettings(metric, settings);
+  const scaled = palette.unit !== "%";
+  const minimum = rate ? 1000 : palette.unit === "ms" ? (settings.quality === "jitter" ? 20 : 100) : 1;
+  const scale = scaled ? Math.max(minimum, ...values) : 100;
+  const value = values.at(-1);
+  const [number, unit] = formatValue(metric, value, settings);
+
   let highlight: string | undefined;
   if (palette.error) {
     status = "error";
@@ -212,7 +219,9 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
   const color = highlight ?? defaultColors[metric];
 
   let body: string;
-  if (status === "offline" || status === "error" || status === "unavailable") {
+  if (status === "off" || status === "timeout") {
+    body = `<text x="72" y="94" font-size="22">${status === "off" ? "OFF" : "NO REPLY"}</text>`;
+  } else if (status === "offline" || status === "error" || status === "unavailable") {
     body = `<text x="72" y="94" font-size="25">${status === "unavailable" ? "N/A" : status.toUpperCase()}</text>`;
   } else if (metric === "topcpu") {
     body = typeof latest === "object" && "app" in latest
@@ -227,7 +236,7 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
   } else if (metric === "timemachine") {
     body = backupProgress(value, status, color);
   } else if (settings.view === "column") {
-    const size = scaled || number.length === 3 ? 34 : 43;
+    const size = scaled || number.length >= 3 ? 34 : 43;
     body = `${column((value ?? 0) / scale, color)}
       <text x="52" y="${scaled ? 87 : 103}" font-size="${size}">${number}${scaled ? "" : unit}</text>
       ${scaled ? `<text x="52" y="115" font-size="23" fill="${color}">${unit}</text>` : ""}`;
