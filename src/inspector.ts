@@ -16,6 +16,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   const socket = new WebSocket(`ws://127.0.0.1:${port}`);
   const controls = document.querySelector("fieldset")!;
   const cores = document.querySelector<HTMLSelectElement>("#cores")!;
+  const tileLabel = document.querySelector<HTMLSelectElement>("#tileLabel")!;
   const direction = document.querySelector<HTMLSelectElement>("#direction")!;
   const volume = document.querySelector<HTMLSelectElement>("#volume")!;
   const colorMode = document.querySelector<HTMLSelectElement>("#colorMode")!;
@@ -28,7 +29,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   let settings = payload.settings;
   let mounts = ["/"];
 
-  if (metric === "pressure") colorMode.remove(0);
+  if (metric === "pressure" || metric === "heatmap") colorMode.remove(0);
   colorMode.add(isStatusKey(metric) ? new Option("By status", "status") : new Option("By severity", "severity"));
   if (isRate(metric)) {
     document.querySelector<HTMLElement>("#activity")!.hidden = false;
@@ -45,6 +46,11 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   if (metric === "cpu") {
     document.querySelector<HTMLElement>("#processor")!.hidden = false;
     document.querySelector("#scale")!.textContent = "The chart shows 60 seconds. Separate core groups require Apple silicon.";
+  } else if (metric === "heatmap") {
+    document.querySelector<HTMLElement>("#display")!.hidden = true;
+    document.querySelector<HTMLElement>("#tiles")!.hidden = false;
+    document.querySelector("#press")!.textContent = "Press to switch between usage and logical CPU IDs.";
+    document.querySelector("#scale")!.textContent = "Brighter tiles mean higher usage. P = performance, E = efficiency.";
   } else if (metric === "volume") {
     document.querySelector<HTMLElement>("#storage")!.hidden = false;
     document.querySelector("button")!.onclick = () => {
@@ -99,6 +105,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
       radio.checked = radio.value === (settings.view ?? "chart");
     }
     cores.value = settings.cores ?? "all";
+    tileLabel.value = settings.tileLabel ?? "usage";
     direction.value = settings.direction ?? "total";
     updateColors();
     if (metric !== "volume") return;
