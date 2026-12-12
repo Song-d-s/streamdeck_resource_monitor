@@ -16,6 +16,7 @@
 #include <string>
 
 Napi::Value CreateAneEnergyReader(const Napi::CallbackInfo &info);
+Napi::Value ThermalState(const Napi::CallbackInfo &info);
 
 static Napi::Value MemoryUsed(const Napi::CallbackInfo &info) {
     vm_statistics64_data_t vm{};
@@ -178,6 +179,7 @@ static Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set("createAneEnergyReader", Napi::Function::New(env, CreateAneEnergyReader));
     exports.Set("memoryUsed", Napi::Function::New(env, MemoryUsed));
     exports.Set("memoryPressure", Napi::Function::New(env, MemoryPressure));
+    exports.Set("thermalState", Napi::Function::New(env, ThermalState));
     exports.Set("disk", Napi::Function::New(env, Disk));
     exports.Set("network", Napi::Function::New(env, Network));
     exports.Set("mounts", Napi::Function::New(env, Mounts));

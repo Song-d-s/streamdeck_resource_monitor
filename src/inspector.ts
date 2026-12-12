@@ -1,4 +1,4 @@
-import { colorSettings, isRate, isStatusKey, metrics, type Settings } from "./settings.ts";
+import { colorSettings, isPressure, isRate, isStatusKey, metrics, type Settings } from "./settings.ts";
 
 type ActionInfo = { action: string; payload: { settings: Settings } };
 type Message =
@@ -29,7 +29,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   let settings = payload.settings;
   let mounts = ["/"];
 
-  if (metric === "pressure" || metric === "heatmap") colorMode.remove(0);
+  if (isPressure(metric) || metric === "heatmap") colorMode.remove(0);
   colorMode.add(isStatusKey(metric) ? new Option("By status", "status") : new Option("By severity", "severity"));
   if (isRate(metric)) {
     document.querySelector<HTMLElement>("#activity")!.hidden = false;
@@ -60,6 +60,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     document.querySelector<HTMLElement>("#display")!.hidden = true;
     document.querySelector("#press")!.textContent = metric === "timemachine"
       ? "Press to refresh status. This never starts or stops a backup."
+      : metric === "thermal" ? "Press to refresh. macOS reports thermal pressure, not a temperature."
       : "Press to refresh. macOS sets the pressure level, independently of RAM usage.";
     document.querySelector<HTMLElement>("#scale")!.hidden = true;
   }

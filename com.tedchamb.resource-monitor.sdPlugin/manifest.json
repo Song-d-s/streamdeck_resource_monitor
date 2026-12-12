@@ -4,8 +4,8 @@
   "Name": "Mac Resource Monitor",
   "Category": "Mac Resource Monitor",
   "Author": "tedchamb",
-  "Description": "Live CPU, GPU, Neural Engine, memory, disk, network and volume charts plus Time Machine backup status and progress for macOS.",
-  "Version": "1.6.0.0",
+  "Description": "Live processor, memory, disk, network and volume meters plus memory pressure, thermal pressure and Time Machine status for macOS.",
+  "Version": "1.7.0.0",
   "Icon": "imgs/plugin",
   "CategoryIcon": "imgs/category",
   "CodePath": "bin/plugin.js",
@@ -134,6 +134,25 @@
       "States": [
         {
           "Image": "imgs/pressure-key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.tedchamb.resource-monitor.thermal",
+      "Name": "Thermal Pressure",
+      "Tooltip": "The macOS thermal state: nominal, fair, serious or critical. Press to refresh.",
+      "Icon": "imgs/thermal",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableCaching": true,
+      "SupportedInMultiActions": false,
+      "SupportedInKeyLogicActions": false,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/thermal-key",
           "ShowTitle": false
         }
       ]

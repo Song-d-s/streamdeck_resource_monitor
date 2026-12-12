@@ -1,5 +1,5 @@
-import { memoryLevels, type CoreLoad, type Sample, type Status } from "./metrics.ts";
-import { colorSettings, defaultColors, isRate, type Metric, type Settings } from "./settings.ts";
+import { memoryLevels, thermalLevels, type CoreLoad, type Sample, type Status } from "./metrics.ts";
+import { colorSettings, defaultColors, isPressure, isRate, type Metric, type Settings } from "./settings.ts";
 
 export const historyLength = 60;
 
@@ -11,6 +11,7 @@ const paths = {
   ane: "M5 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M5 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M19 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M5 8v8M7.5 6.5l9 4.5m0 2-9 4.5",
   memory: "M2 6h20v11H2z M6 10v3m4-3v3m4-3v3m4-3v3M5 17v2m4-2v2m6-2v2m4-2v2",
   pressure: "M3 18a10 10 0 1 1 18 0H3z M12 14l5-6M5 12h2m5-7v2",
+  thermal: "M7 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0M10 9v9m7-13h3m-3 4h2m-2 4h3",
   disk: "M2 14l4-10h12l4 10v6H2z M2 14h20M6 17h1m3 0h1",
   network: "M7 20V4M2 9l5-5 5 5M17 4v16m-5-5 5 5 5-5",
   volume: "M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0",
@@ -33,6 +34,7 @@ function caption(metric: Metric, { cores = "all", tileLabel, direction = "total"
     case "ane": return "ANE";
     case "memory": return "RAM";
     case "pressure": return "MEMORY";
+    case "thermal": return "THERMAL";
     case "timemachine": return "BACKUP";
     case "disk": return { total: "DISK", input: "READ", output: "WRITE" }[direction];
     case "network": return { total: "NET", input: "DOWN", output: "UP" }[direction];
@@ -185,8 +187,8 @@ export function renderKey(metric: Metric, settings: Settings, values: number[], 
     body = typeof latest === "object" && "cores" in latest
       ? heatmap(latest.cores, settings.tileLabel === "id", palette)
       : `<text x="72" y="94" font-size="40">--</text>`;
-  } else if (metric === "pressure") {
-    body = pressureStatus(memoryLevels, status, color);
+  } else if (isPressure(metric)) {
+    body = pressureStatus(metric === "thermal" ? thermalLevels : memoryLevels, status, color);
   } else if (metric === "timemachine") {
     body = backupProgress(value, status, color);
   } else if (settings.view === "column") {

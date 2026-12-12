@@ -1,6 +1,6 @@
 import type { Status } from "./metrics.ts";
 
-export const metrics = ["cpu", "heatmap", "gpu", "ane", "memory", "pressure", "disk", "network", "volume", "timemachine"] as const;
+export const metrics = ["cpu", "heatmap", "gpu", "ane", "memory", "pressure", "thermal", "disk", "network", "volume", "timemachine"] as const;
 export type Metric = (typeof metrics)[number];
 export type SourceMetric = Exclude<Metric, "heatmap">;
 export type CoreGroup = "all" | "performance" | "efficiency";
@@ -15,6 +15,9 @@ export type Settings = {
   normalColor?: string;
   warningColor?: string;
   criticalColor?: string;
+  nominalColor?: string;
+  fairColor?: string;
+  seriousColor?: string;
   warningThreshold?: number;
   criticalThreshold?: number;
   idleColor?: string;
@@ -32,6 +35,7 @@ export const defaultColors: Record<Metric, string> = {
   ane: "#f593ef",
   memory: "#bc9aff",
   pressure: "#59e68c",
+  thermal: "#ffa45b",
   disk: "#ffbb60",
   network: "#59e6a6",
   volume: "#ff8ea8",
@@ -42,8 +46,12 @@ export function isRate(metric: Metric): boolean {
   return metric === "disk" || metric === "network";
 }
 
+export function isPressure(metric: Metric): boolean {
+  return metric === "pressure" || metric === "thermal";
+}
+
 export function isStatusKey(metric: Metric): boolean {
-  return metric === "timemachine" || metric === "pressure";
+  return metric === "timemachine" || isPressure(metric);
 }
 
 export function colorSettings(metric: Metric, settings: Settings) {
@@ -53,19 +61,34 @@ export function colorSettings(metric: Metric, settings: Settings) {
     normalColor = "#59e68c", warningColor = "#ffdb45", criticalColor = "#ff5555",
     warningThreshold = unit === "W" ? 0.8 : 80, criticalThreshold = unit === "W" ? 0.9 : 90,
   } = settings;
+  let colorMode = savedMode;
+  if (savedMode === "default" && isPressure(metric)) colorMode = "status";
+  if (savedMode === "default" && metric === "heatmap") colorMode = "severity";
   // Time Machine keys saved with v1.2 used progress thresholds for dynamic colors.
-  const colorMode = (isStatusKey(metric) && savedMode === "severity") || (metric === "pressure" && savedMode === "default")
-    ? "status" : metric === "heatmap" && savedMode === "default" ? "severity" : savedMode;
-  const statusColors: Partial<Record<Status, string>> | undefined = colorMode !== "status" ? undefined
-    : metric === "pressure" ? { normal: normalColor, warning: warningColor, critical: criticalColor }
-    : metric === "timemachine" ? {
-    idle: settings.idleColor ?? "#a9b8cd",
-    preparing: settings.preparingColor ?? "#ffdb45",
-    copying: settings.copyingColor ?? defaultColors.timemachine,
-    finishing: settings.finishingColor ?? "#59e68c",
-    stopping: settings.stoppingColor ?? "#ffa45b",
-    error: settings.errorColor ?? "#ff5555",
-  } : undefined;
+  if (isStatusKey(metric) && savedMode === "severity") colorMode = "status";
+
+  let statusColors: Partial<Record<Status, string>> | undefined;
+  if (colorMode === "status") {
+    if (metric === "pressure") {
+      statusColors = { normal: normalColor, warning: warningColor, critical: criticalColor };
+    } else if (metric === "thermal") {
+      statusColors = {
+        nominal: settings.nominalColor ?? "#59e68c",
+        fair: settings.fairColor ?? "#ffdb45",
+        serious: settings.seriousColor ?? "#ffa45b",
+        critical: criticalColor,
+      };
+    } else if (metric === "timemachine") {
+      statusColors = {
+        idle: settings.idleColor ?? "#a9b8cd",
+        preparing: settings.preparingColor ?? "#ffdb45",
+        copying: settings.copyingColor ?? defaultColors.timemachine,
+        finishing: settings.finishingColor ?? "#59e68c",
+        stopping: settings.stoppingColor ?? "#ffa45b",
+        error: settings.errorColor ?? "#ff5555",
+      };
+    }
+  }
 
   const colors: string[] = [];
   if (statusColors) colors.push(...Object.values(statusColors));

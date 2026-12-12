@@ -18,7 +18,9 @@ type CpuUsage = Record<CoreGroup, Load> & { cores: CoreLoad[] };
 export type Sample = number | Rates | CpuUsage;
 type BackupPhase = "idle" | "preparing" | "copying" | "finishing" | "stopping";
 export const memoryLevels = ["normal", "warning", "critical"] as const;
-export type Status = "waiting" | "unavailable" | "offline" | "error" | BackupPhase | (typeof memoryLevels)[number];
+export const thermalLevels = ["nominal", "fair", "serious", "critical"] as const;
+export type Status = "waiting" | "unavailable" | "offline" | "error" | BackupPhase
+  | (typeof memoryLevels)[number] | (typeof thermalLevels)[number];
 export type Reader = () => Sample | Status | Promise<Sample | Status>;
 
 export type MacCounters = {
@@ -27,6 +29,7 @@ export type MacCounters = {
   createAneEnergyReader(): (() => number) | null;
   memoryUsed(): number;
   memoryPressure(): number | null;
+  thermalState(): number;
   disk(): Counters;
   network(): Counters;
   mounts(): string[];
@@ -151,6 +154,13 @@ export function makeReader(mac: MacCounters, metric: SourceMetric, volume: strin
           case 4: return "critical";
           default: throw new Error(`Unknown memory pressure level: ${level}`);
         }
+      };
+    case "thermal":
+      return () => {
+        const level = mac.thermalState();
+        const state = thermalLevels[level];
+        if (!state) throw new Error(`Unknown thermal state: ${level}`);
+        return state;
       };
     case "disk":
       return delta(mac.disk, rates);

@@ -26,6 +26,7 @@ monitoring service or Node.js installation is needed to use it.
 | Neural Engine Power | Average Apple Neural Engine power in mW or W | Chart or column |
 | Memory Usage | Estimated physical RAM in use, not memory pressure | Chart or column |
 | Memory Pressure | macOS memory pressure level | Colors by status, press to refresh |
+| Thermal Pressure | System thermal state | Colors by status, press to refresh |
 | Disk Activity | Aggregate block storage throughput | Read + write, read, or write |
 | Network Activity | Wi-Fi and Ethernet throughput | Download + upload, download, or upload |
 | Volume Usage | Percentage of capacity used | Startup disk or a mounted volume |
@@ -77,6 +78,15 @@ to customize the colors. Unlike **Memory Usage**, this key does not treat
 a high percentage of RAM in use as evidence of pressure.
 
 ![Normal, warning and critical memory pressure](pressure-preview.png)
+
+## Thermal pressure
+
+**Thermal Pressure** shows the system-wide state reported by macOS:
+**Nominal**, **Fair**, **Serious** or **Critical**. It's not a temperature
+or a measurement of CPU speed. Press to refresh, or choose **By status**
+to customize the four colors.
+
+![Nominal, fair, serious and critical thermal pressure](thermal-preview.png)
 
 ## Time Machine
 

@@ -154,6 +154,18 @@ test("memory pressure uses kernel levels, not RAM usage or percentage thresholds
   assert.throws(makeReader({ memoryPressure: () => 3 }, "pressure", "/"), /Unknown memory pressure/);
 });
 
+test("thermal pressure distinguishes all four system states without inventing a temperature", () => {
+  const settings = { seriousColor: "#f79922" };
+  const expected = [["NOMINAL", "#59e68c"], ["FAIR", "#ffdb45"], ["SERIOUS", "#f79922"], ["CRITICAL", "#ff5555"]];
+  for (const [level, [label, color]] of expected.entries()) {
+    const read = makeReader({ thermalState: () => level }, "thermal", "/");
+    const svg = renderKey("thermal", settings, [], read());
+    assert.equal(svg.replace(/<[^>]+>|\s/g, ""), `THERMALPRESSURE${label}`);
+    assert.equal(valueColor(svg), color);
+  }
+  assert.throws(makeReader({ thermalState: () => 4 }, "thermal", "/"), /Unknown thermal state/);
+});
+
 test("Neural Engine keys scale to peak power but compare severity in unrounded watts", () => {
   const settings = { colorMode: "severity", warningThreshold: 0.5, criticalThreshold: 1.25 };
   const chart = renderKey("ane", settings, [3, 0.5001]);
