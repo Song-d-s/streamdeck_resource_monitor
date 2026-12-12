@@ -227,7 +227,9 @@ It does not require a physical deck or modify your Stream Deck profiles.
 
 The [Verify build workflow](.github/workflows/verify-build.yml) runs on macOS
 with Node.js 24 for pull requests and pushes to `main`. It builds, validates
-and packages the plugin, then runs the tests against that build.
+and packages the plugin, then runs the tests against that build. After the
+tests pass, download `com.tedchamb.resource-monitor.streamDeckPlugin` directly
+from **Artifacts** on the run summary. No unzipping is needed.
 
 ## How readings work
 
