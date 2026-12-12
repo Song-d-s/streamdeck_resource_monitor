@@ -12,6 +12,9 @@ Requires **macOS 13 or later** (Apple silicon or Intel) and **Stream Deck 7.1
 or later**. The installer includes the plugin and its native module; no separate
 monitoring service or Node.js installation is needed to use it.
 
+Mac Resource Monitor is distributed under the [MIT License](LICENSE).
+The installer includes the license and third-party notices.
+
 1. Double-click `com.tedchamb.resource-monitor.streamDeckPlugin` and confirm
    installation in Stream Deck. If starting from source, build it below first.
 2. Find **Mac Resource Monitor** in the actions list and drag an action to a key.
