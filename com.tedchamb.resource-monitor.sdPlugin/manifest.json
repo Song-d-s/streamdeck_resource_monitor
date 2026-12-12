@@ -5,7 +5,7 @@
   "Category": "Mac Resource Monitor",
   "Author": "tedchamb",
   "Description": "Live processor, memory, disk, network and volume meters plus memory pressure, thermal pressure and Time Machine status for macOS.",
-  "Version": "1.12.0.0",
+  "Version": "1.13.0.0",
   "Icon": "imgs/plugin",
   "CategoryIcon": "imgs/category",
   "CodePath": "bin/plugin.js",

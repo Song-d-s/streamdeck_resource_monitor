@@ -56,6 +56,10 @@
         </label>
       </div>
     </div>
+    <div class="row" id="history" hidden>
+      <label class="label" for="historyMinutes">History</label>
+      <select id="historyMinutes" name="historyMinutes"></select>
+    </div>
     <div class="row" id="processor" hidden>
       <label class="label" for="cores">Cores</label>
       <select id="cores" name="cores">
@@ -144,7 +148,7 @@
   </fieldset>
   <p id="press">Press the key to switch views.</p>
   <p id="hold"></p>
-  <p id="scale">The chart shows the last 60 seconds.</p>
+  <p id="scale">Charts show peaks over the selected history. The number is live.</p>
   <p id="error" role="alert"></p>
 </body>
 </html>

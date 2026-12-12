@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { build } from "plist";
+import { historyWindow, record } from "../src/history.ts";
 import { formatRate, renderKey } from "../src/key.ts";
 import {
   backupAge, cpuPercent, cpuTicks, cpuUsage, makeReader, pingTime, qualityReader, rates, timeMachineStatus, topApp,
@@ -95,6 +96,36 @@ test("top CPU key escapes application labels and shows small nonzero shares", ()
   assert.match(svg, />A&amp;B&lt;tool&gt;</);
   const long = renderKey("topcpu", {}, [18], undefined, { app: "AnExtremelyLongApplicationName", percent: 18 });
   assert.match(long, /\.\.\.<\/text>/);
+});
+
+test("independent history windows expire peaks by elapsed time without replacing the live value", () => {
+  const history = [];
+  for (const [age, value] of [[3600, 99], [3599, 95], [900, 90], [300, 70], [60, 40], [2, 30], [1, 20], [0, 10]]) {
+    record(history, value, (3600 - age) * 1000);
+  }
+  for (const [minutes, peak] of [[1, 30], [5, 40], [15, 70], [60, 95]]) {
+    const { values } = historyWindow(history, { historyMinutes: minutes });
+    assert.equal(Math.max(...values.filter(v => v !== undefined)), peak);
+    assert.equal(values.at(-1), 10);
+    const svg = renderKey("cpu", { colorMode: "severity" }, values);
+    assert.match(svg, />10%</);
+    assert.equal(valueColor(svg), "#59e68c");
+    assert.doesNotMatch(svg, /NaN|Infinity/);
+  }
+  assert.deepEqual(historyWindow(history, {}), historyWindow(history, { historyMinutes: 1 }));
+});
+
+test("long histories retain brief spikes, while a gap breaks only the affected reading", () => {
+  const history = [];
+  for (let i = 0; i <= 3600; i++) {
+    record(history, { latency: i === 3590 ? "timeout" : 12, jitter: 3, loss: i === 10 ? 95 : 1 }, i * 1000);
+  }
+  const options = { historyMinutes: 60 };
+  const loss = historyWindow(history, { ...options, quality: "loss" });
+  assert.equal(loss.values.filter(Number.isFinite).length, 61);
+  assert.equal(loss.values[0], 95);
+  assert.deepEqual(historyWindow(history, options).values.filter(Number.isFinite), [12, 12]);
+  assert.equal(historyWindow(history, { historyMinutes: 7 }).status, "error");
 });
 
 test("rates account for elapsed time, hot-plugged devices and reset counters", () => {

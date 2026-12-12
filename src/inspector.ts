@@ -1,4 +1,4 @@
-import { colorSettings, isPressure, isRate, isStatusKey, metrics, type Settings } from "./settings.ts";
+import { colorSettings, historyMinutes, isPressure, isRate, isStatusKey, metrics, refreshOnPress, type Settings } from "./settings.ts";
 import { holdMs, shortcut } from "./shortcuts.ts";
 
 type ActionInfo = { action: string; payload: { settings: Settings } };
@@ -16,6 +16,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   }
   const socket = new WebSocket(`ws://127.0.0.1:${port}`);
   const controls = document.querySelector("fieldset")!;
+  const history = document.querySelector<HTMLSelectElement>("#historyMinutes")!;
   const cores = document.querySelector<HTMLSelectElement>("#cores")!;
   const tileLabel = document.querySelector<HTMLSelectElement>("#tileLabel")!;
   const direction = document.querySelector<HTMLSelectElement>("#direction")!;
@@ -33,6 +34,12 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   let mounts = ["/"];
 
   document.querySelector("#hold")!.textContent = `Hold for ${holdMs / 1000} s to open ${shortcut(metric).label}.`;
+  if (!refreshOnPress(metric) && metric !== "heatmap") {
+    document.querySelector<HTMLElement>("#history")!.hidden = false;
+    for (const minutes of historyMinutes) {
+      history.add(new Option(`${minutes} minute${minutes === 1 ? "" : "s"}`, String(minutes)));
+    }
+  }
   if (isPressure(metric) || metric === "heatmap" || metric === "backupage") colorMode.remove(0);
   colorMode.add(isStatusKey(metric) ? new Option("By status", "status") : new Option("By severity", "severity"));
   if (isRate(metric)) {
@@ -41,18 +48,18 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     direction.add(new Option(disk ? "Read + write" : "Download + upload", "total"));
     direction.add(new Option(disk ? "Read" : "Download", "input"));
     direction.add(new Option(disk ? "Write" : "Upload", "output"));
-    document.querySelector("#scale")!.textContent = "Scale follows the peak over 60 seconds (minimum 1 kB/s).";
+    document.querySelector("#scale")!.textContent = "Scale follows the peak over the selected history (minimum 1 kB/s).";
   } else if (metric === "ane") {
-    document.querySelector("#scale")!.textContent = "Power, not utilization. Scale follows the 60-second peak (minimum 1 W).";
+    document.querySelector("#scale")!.textContent = "Power, not utilization. Scale follows the selected history (minimum 1 W).";
   } else if (metric === "swap") {
-    document.querySelector("#scale")!.textContent = "Swap in use. Scale follows the 60-second peak (minimum 1 GiB).";
+    document.querySelector("#scale")!.textContent = "Swap in use. Scale follows the selected history (minimum 1 GiB).";
   } else if (metric === "internet") {
     document.querySelector<HTMLElement>("#internet")!.hidden = false;
     document.querySelector("#scale")!.textContent = "Selecting a target sends one ping per second while visible. Jitter and loss use the last 60 attempts.";
   }
   if (metric === "cpu") {
     document.querySelector<HTMLElement>("#processor")!.hidden = false;
-    document.querySelector("#scale")!.textContent = "The chart shows 60 seconds. Separate core groups require Apple silicon.";
+    document.querySelector("#scale")!.textContent = "Separate core groups require Apple silicon.";
   } else if (metric === "heatmap") {
     document.querySelector<HTMLElement>("#display")!.hidden = true;
     document.querySelector<HTMLElement>("#tiles")!.hidden = false;
@@ -121,6 +128,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="view"]')) {
       radio.checked = radio.value === (settings.view ?? "chart");
     }
+    history.value = String(settings.historyMinutes ?? 1);
     cores.value = settings.cores ?? "all";
     tileLabel.value = settings.tileLabel ?? "usage";
     direction.value = settings.direction ?? "total";
@@ -163,6 +171,14 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   controls.onchange = ({ target }) => {
     if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement) {
       const next = { ...settings, [target.name]: target.value };
+      if (target === history) {
+        const minutes = historyMinutes.find(value => value === Number(history.value));
+        if (!minutes) {
+          error.textContent = "Choose a valid history window.";
+          return;
+        }
+        next.historyMinutes = minutes;
+      }
       if (target === quality) {
         delete next.warningThreshold;
         delete next.criticalThreshold;

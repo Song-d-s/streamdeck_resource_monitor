@@ -7,8 +7,10 @@ export const metrics = [
 export type Metric = (typeof metrics)[number];
 export type SourceMetric = Exclude<Metric, "heatmap">;
 export type CoreGroup = "all" | "performance" | "efficiency";
+export const historyMinutes = [1, 5, 15, 60] as const;
 export type Settings = {
   view?: "chart" | "column";
+  historyMinutes?: (typeof historyMinutes)[number];
   cores?: CoreGroup;
   tileLabel?: "usage" | "id";
   direction?: "total" | "input" | "output";
