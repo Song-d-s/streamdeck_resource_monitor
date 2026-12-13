@@ -54,9 +54,16 @@ keys redraw on the first new sample after their own interval.
 
 Choose **History** on any chart or column key for **1** (default), **5**,
 **15** or **60 minutes**. Keys can share one reading but use different windows.
-The line shows peaks in 60 time intervals plus the latest sample. The number
+The chart shows peaks in 60 time intervals plus the latest sample. The number
 and column height use the live reading. History accumulates while a source
 is visible; switching windows doesn't restart sampling.
+
+In **Time chart** view, choose **Area** (the original filled graph), **Line**
+or **Bars**. Each historical bar shows the peak of three adjacent intervals.
+The last bar always shows the current reading. Tapping to the single column
+and back preserves the graph style.
+
+![CPU usage with the same history as an area, a line and bars](graph-preview.png)
 
 Percentages use a fixed 0-100% scale. Rates use decimal bytes per second
 (`1 MB/s = 1,000,000 B/s`). Both rate views scale to the highest reading in

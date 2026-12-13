@@ -18,6 +18,8 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   }
   const socket = new WebSocket(`ws://127.0.0.1:${port}`);
   const controls = document.querySelector("fieldset")!;
+  const graph = document.querySelector<HTMLElement>("#graph")!;
+  const graphStyle = document.querySelector<HTMLSelectElement>("#graphStyle")!;
   const refresh = document.querySelector<HTMLSelectElement>("#refreshSeconds")!;
   const history = document.querySelector<HTMLSelectElement>("#historyMinutes")!;
   const cores = document.querySelector<HTMLSelectElement>("#cores")!;
@@ -50,7 +52,8 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   for (const seconds of alertDelays) {
     delay.add(new Option(seconds ? `${seconds} seconds` : "Immediate", String(seconds)));
   }
-  if (!refreshOnPress(metric) && metric !== "heatmap") {
+  const hasChart = !refreshOnPress(metric) && metric !== "heatmap";
+  if (hasChart) {
     document.querySelector<HTMLElement>("#history")!.hidden = false;
     for (const minutes of historyMinutes) {
       history.add(new Option(`${minutes} minute${minutes === 1 ? "" : "s"}`, String(minutes)));
@@ -146,6 +149,11 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     colorError.textContent = palette.error;
   };
 
+  function updateGraph() {
+    graph.hidden = !hasChart || settings.view === "column";
+    graphStyle.value = settings.graphStyle ?? "area";
+  }
+
   const save = (next: Settings) => {
     const palette = colorSettings(metric, next);
     if (palette.error) {
@@ -153,6 +161,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
       return false;
     }
     settings = next;
+    updateGraph();
     updateColors(palette);
     socket.send(JSON.stringify({ action, context: uuid, event: "setSettings", payload: settings }));
     return true;
@@ -167,6 +176,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   }
 
   function update() {
+    updateGraph();
     for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="view"]')) {
       radio.checked = radio.value === (settings.view ?? "chart");
     }

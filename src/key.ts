@@ -79,19 +79,35 @@ function formatValue(metric: Metric, value: number | undefined, settings: Settin
   return [String(Math.round(value)), "%"];
 }
 
-function chart(values: (number | undefined)[], scale: number, color: string, marker = "#ffffff"): string {
+function chart(values: (number | undefined)[], scale: number, color: string, style: Settings["graphStyle"], marker = "#ffffff"): string {
   const grid = `<path d="M10 82H134V134H10Z M10 95H134M10 108H134M10 121H134 M41 82V134M72 82V134M103 82V134"
     fill="none" stroke="#26384e" stroke-width="1.6"/>`;
   if (!values.length) return grid;
 
   const y = (value: number) => (134 - 52 * value / scale).toFixed(1);
+  const latest = values.at(-1)!;
+  if (style === "bars") {
+    // Three history intervals per bar stay legible on a 72 px key. The last bar is live.
+    const peaks: number[] = [];
+    values.forEach((value, index) => {
+      if (value === undefined) return;
+      const bar = Math.ceil((values.length - 1 - index) / 3);
+      peaks[bar] = Math.max(peaks[bar] ?? 0, value);
+    });
+    const step = 124 / (chartIntervals / 3 + 1);
+    const x = (i: number) => (134 - (i + 0.5) * step).toFixed(1);
+    const bars = peaks.map((peak, i) => `M${x(i)} 134V${y(peak)}`).join(" ");
+    return `${grid}
+      <path d="${bars}" stroke="${color}" stroke-width="4.4" fill="none"/>
+      <circle cx="${x(0)}" cy="${y(latest)}" r="3" fill="${marker}"/>`;
+  }
   const x = (i: number) => (134 - 124 * (values.length - 1 - i) / chartIntervals).toFixed(1);
   const first = values.findIndex(v => v !== undefined);
   const line = values.flatMap((v, i) => v === undefined ? [] : [`${x(i)} ${y(v)}`]).join(" L");
-  return `${grid}
-    <path d="M${line} V134 H${x(first)} Z" fill="${color}" fill-opacity="0.25"/>
+  const area = style === "line" ? "" : `<path d="M${line} V134 H${x(first)} Z" fill="${color}" fill-opacity="0.25"/>`;
+  return `${grid}${area}
     <path d="M${line}" fill="none" stroke="${color}" stroke-width="3.6" stroke-linejoin="round"/>
-    <circle cx="134" cy="${y(values.at(-1)!)}" r="4" fill="${marker}"/>`;
+    <circle cx="134" cy="${y(latest)}" r="4" fill="${marker}"/>`;
 }
 
 function column(fraction: number, color: string): string {
@@ -247,7 +263,7 @@ export function renderKey(metric: Metric, settings: Settings, values: (number | 
       <text x="52" y="${scaled ? 87 : 103}" font-size="${size}">${number}${scaled ? "" : unit}</text>
       ${scaled ? `<text x="52" y="115" font-size="23" fill="${color}">${unit}</text>` : ""}`;
   } else {
-    body = chart(values, scale, color, highlight) + chartValue(number, unit, color);
+    body = chart(values, scale, color, settings.graphStyle, highlight) + chartValue(number, unit, color);
   }
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">

@@ -144,6 +144,20 @@ test("independent history windows expire peaks by elapsed time without replacing
   assert.deepEqual(historyWindow(history, {}), historyWindow(history, { historyMinutes: 1 }));
 });
 
+test("chart styles keep the latest reading separate from peaks and survive view changes", () => {
+  const values = [5, 100, 15, 20];
+  const draw = graphStyle => renderKey("cpu", { graphStyle }, values);
+  assert.equal(draw("area"), renderKey("cpu", {}, values));
+  assert.match(draw("area"), /fill-opacity="0.25"/);
+  assert.doesNotMatch(draw("line"), /fill-opacity/);
+  assert.match(draw("line"), / L134\.0 123\.6/);
+  const bars = draw("bars");
+  assert.match(bars, /134V123\.6 M[\d.]+ 134V82\.0/);
+  assert.match(bars, />20%</);
+  assert.equal(renderKey("cpu", { view: "column", graphStyle: "bars" }, values),
+    renderKey("cpu", { view: "column" }, values));
+});
+
 test("long histories retain brief spikes, while a gap breaks only the affected reading", () => {
   const history = [];
   for (let i = 0; i <= 3600; i++) {
