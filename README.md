@@ -40,10 +40,12 @@ The installer includes the license and third-party notices.
 | System Uptime | Whole days and hours since the Mac last restarted | Press to refresh |
 | Time Machine | Current backup phase and percentage complete | Colors by status, press to refresh |
 
-**Hold for 0.7 seconds** to open **Activity Monitor**. Some keys open
-System Settings instead: **Network Activity** and **Internet Quality** open Network, **Volume Usage**
-opens Storage, and **Time Machine** opens Time Machine. Holding a key won't
-also switch its view or trigger its tap action. Taps take effect on release.
+**Hold for 0.7 seconds** to open a shortcut. By default most keys open
+**Activity Monitor**. Network Activity and Internet Quality open Network
+settings, Volume Usage opens Storage settings, and Time Machine opens its
+settings. Use **Long press** on any key to choose one of those four targets,
+restore **Default**, or select **Do nothing**. Holding won't also trigger
+the tap action, even with the shortcut disabled. Taps take effect on release.
 
 Choose **Refresh** on each key for a faster response or lower monitoring
 overhead. Most keys support 0.5, 1, 2, 5, 10, 30 or 60 seconds. The default
