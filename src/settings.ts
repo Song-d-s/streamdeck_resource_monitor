@@ -2,7 +2,7 @@ import type { Status } from "./metrics.ts";
 
 export const metrics = [
   "cpu", "heatmap", "topcpu", "gpu", "ane", "memory", "swap", "pressure", "thermal", "fan",
-  "disk", "network", "internet", "volume", "backupage", "timemachine",
+  "disk", "network", "internet", "volume", "timemachine",
 ] as const;
 export type Metric = (typeof metrics)[number];
 export type SourceMetric = Exclude<Metric, "heatmap">;
@@ -54,7 +54,6 @@ export const defaultColors: Record<Metric, string> = {
   internet: "#5bc8ff",
   volume: "#ff8ea8",
   timemachine: "#75bcff",
-  backupage: "#75bcff",
 };
 
 export function isRate(metric: Metric): boolean {
@@ -70,12 +69,11 @@ export function isStatusKey(metric: Metric): boolean {
 }
 
 export function refreshOnPress(metric: Metric): boolean {
-  return isStatusKey(metric) || metric === "topcpu" || metric === "backupage";
+  return isStatusKey(metric) || metric === "topcpu";
 }
 
 function limits(metric: Metric, settings: Settings) {
   if (metric === "fan") return { unit: "RPM", warning: 3500, critical: 5000 };
-  if (metric === "backupage") return { unit: "h", warning: 24, critical: 48 };
   if (metric === "internet") {
     if (settings.quality === "loss") return { unit: "%", warning: 2, critical: 5 };
     if (settings.quality === "jitter") return { unit: "ms", warning: 20, critical: 50 };
@@ -88,15 +86,14 @@ function limits(metric: Metric, settings: Settings) {
 
 export function colorSettings(metric: Metric, settings: Settings) {
   const { unit, warning, critical } = limits(metric, settings);
-  const alertSeconds = metric === "backupage" ? 0 : settings.alertSeconds ?? 0;
   const {
     colorMode: savedMode = "default", fixedColor = defaultColors[metric],
     normalColor = "#59e68c", warningColor = "#ffdb45", criticalColor = "#ff5555",
-    warningThreshold = warning, criticalThreshold = critical,
+    warningThreshold = warning, criticalThreshold = critical, alertSeconds = 0,
   } = settings;
   let colorMode = savedMode;
   if (savedMode === "default" && isPressure(metric)) colorMode = "status";
-  if (savedMode === "default" && (metric === "heatmap" || metric === "backupage")) colorMode = "severity";
+  if (savedMode === "default" && metric === "heatmap") colorMode = "severity";
   // Time Machine keys saved with v1.2 used progress thresholds for dynamic colors.
   if (isStatusKey(metric) && savedMode === "severity") colorMode = "status";
 

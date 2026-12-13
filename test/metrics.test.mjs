@@ -5,7 +5,7 @@ import { Alerts } from "../src/alerts.ts";
 import { historyWindow, record } from "../src/history.ts";
 import { formatRate, renderKey } from "../src/key.ts";
 import {
-  backupAge, cpuPercent, cpuTicks, cpuUsage, makeReader, pingTime, qualityReader, rates, timeMachineStatus, topApp,
+  cpuPercent, cpuTicks, cpuUsage, makeReader, pingTime, qualityReader, rates, timeMachineStatus, topApp,
 } from "../src/metrics.ts";
 
 test("CPU shows busy time during the interval, not since boot", () => {
@@ -170,25 +170,6 @@ test("a missing volume never falls back to the filesystem containing its mount p
   const svg = renderKey("volume", { volume: "/Volumes/A&B<1>" }, [], "offline");
   assert.match(svg, /A&amp;B&lt;1&gt;/);
   assert.match(svg, /OFFLINE/);
-});
-
-test("backup age reads the completed backup timestamp, rejecting absent, invalid or future dates", () => {
-  const now = new Date(2026, 0, 3, 12, 30).getTime();
-  assert.equal(backupAge("2026-01-02-120000\n", now), 24.5);
-  assert.equal(backupAge("", now), "unavailable");
-  assert.throws(() => backupAge("2025-02-30-121500", now), /Invalid/);
-  assert.throws(() => backupAge("2026-01-03-123001", now), /Invalid/);
-  assert.throws(() => backupAge("Running = 0;", now), /timestamp/);
-});
-
-test("backup warnings use exact age in hours and distinguish protected history", () => {
-  const key = hours => renderKey("backupage", {}, [hours]);
-  assert.match(key(1.5), />1h 30m</);
-  assert.match(key(26), />1d 2h</);
-  assert.equal(valueColor(key(24)), "#59e68c");
-  assert.equal(valueColor(key(24.01)), "#ffdb45");
-  assert.equal(valueColor(key(48.01)), "#ff5555");
-  assert.match(renderKey("backupage", {}, [], "denied"), /NO ACCESS/);
 });
 
 test("Time Machine shows phase changes instead of stale percentages", () => {

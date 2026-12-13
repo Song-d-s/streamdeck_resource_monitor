@@ -37,12 +37,11 @@ The installer includes the license and third-party notices.
 | Network Activity | Wi-Fi and Ethernet throughput | Download + upload, download, or upload |
 | Internet Quality | Round-trip latency, jitter or packet loss | Choose a ping target and measurement |
 | Volume Usage | Percentage of capacity used | Startup disk or a mounted volume |
-| Backup Age | Time since the latest completed Time Machine backup | Limits in hours, press to refresh |
 | Time Machine | Current backup phase and percentage complete | Colors by status, press to refresh |
 
 **Hold for 0.7 seconds** to open **Activity Monitor**. Some keys open
 System Settings instead: **Network Activity** and **Internet Quality** open Network, **Volume Usage**
-opens Storage, and **Time Machine** and **Backup Age** open Time Machine. Holding a key won't
+opens Storage, and **Time Machine** opens Time Machine. Holding a key won't
 also switch its view or trigger its tap action. Taps take effect on release.
 
 Choose **History** on any chart or column key for **1** (default), **5**,
@@ -151,14 +150,6 @@ Changing **Measure** resets the warning and critical limits to their defaults:
 
 ## Time Machine
 
-**Backup Age** checks `tmutil latestbackup -t` once a minute while visible.
-It turns yellow after 24 hours and red after 48 hours by default. You can
-customize both limits in hours. Press for a fresh reading. `N/A` means no
-completed backup was found or the destination isn't available. `NO ACCESS`
-means macOS restricted backup history (which can require Full Disk Access).
-The plugin doesn't request elevation, mount a backup or count an idle phase
-as a successful backup.
-
 Drag **Time Machine** onto a key to monitor backups automatically. The key
 shows **Idle** between backups, **Preparing** while macOS finds changes, and
 **Copying** with a percentage and progress bar when Time Machine has an estimate.
@@ -192,7 +183,7 @@ ignore short spikes. Warning and critical colors each require continuous
 readings above their own limit. Colors recover immediately when the reading
 falls, and the live number and graph are never delayed. Each key and heatmap
 tile tracks its own delay. A missing reading or a change of top app resets
-the timer. Status colors and the once-a-minute Backup Age key aren't delayed.
+the timer. Status colors aren't delayed.
 
 ![CPU keys in both views: normal green, warning yellow, critical red and a fixed purple](color-preview.png)
 

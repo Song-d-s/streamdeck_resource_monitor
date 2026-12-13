@@ -31,7 +31,6 @@ test("holding a settings key opens its specific pane, not a backup or disk opera
     ["internet", "com.apple.Network-Settings.extension"],
     ["volume", "com.apple.settings.Storage"],
     ["timemachine", "com.apple.Time-Machine-Settings.extension"],
-    ["backupage", "com.apple.Time-Machine-Settings.extension"],
   ]) {
     const opened = [];
     const release = beginPress(metric, target => opened.push(target.args));
@@ -85,8 +84,9 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
       if ((!event || message.event === event) && (!context || message.context === context)) return message;
     }
   }
+  const actionId = context => `${manifest.UUID}.${context.split("-")[0]}`;
   function send(event, context, settings = {}) {
-    const action = `${manifest.UUID}.${context.split("-")[0]}`;
+    const action = actionId(context);
     const payload = { controller: "Keypad", settings, coordinates: { column: 0, row: 0 }, isInMultiAction: false };
     socket.send(JSON.stringify({ event, action, context, device: "deck", payload }));
   }
@@ -115,9 +115,9 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     internet: [{}, /^PINGOFF$/],
     volume: [{}, /^STARTUP\d+%$/],
     "volume-missing": [{ volume: "/Volumes/NoSuchTestMount" }, /OFFLINE$/],
-    backupage: [{}, /^LASTTM(?:NOACCESS|N\/A|(?:&lt;)?[\dhmd]+AGO)$/],
     timemachine: [{}, /^BACKUP(IDLE|PREPARING|(?:\d+%)?COPYING|FINISHING|STOPPING)$/],
   };
+  assert.deepEqual(new Set(manifest.Actions.map(action => action.UUID)), new Set(Object.keys(keys).map(actionId)));
   for (const [id, [settings]] of Object.entries(keys)) send("willAppear", id, settings);
   const waiting = new Set(Object.keys(keys));
   while (waiting.size) {

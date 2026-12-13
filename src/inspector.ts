@@ -37,7 +37,6 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   let fanCount: number | undefined;
 
   document.querySelector("#hold")!.textContent = `Hold for ${holdMs / 1000} s to open ${shortcut(metric).label}.`;
-  document.querySelector<HTMLElement>("#delay")!.hidden = metric === "backupage";
   for (const seconds of alertDelays) {
     delay.add(new Option(seconds ? `${seconds} seconds` : "Immediate", String(seconds)));
   }
@@ -47,7 +46,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
       history.add(new Option(`${minutes} minute${minutes === 1 ? "" : "s"}`, String(minutes)));
     }
   }
-  if (isPressure(metric) || metric === "heatmap" || metric === "backupage") colorMode.remove(0);
+  if (isPressure(metric) || metric === "heatmap") colorMode.remove(0);
   colorMode.add(isStatusKey(metric) ? new Option("By status", "status") : new Option("By severity", "severity"));
   if (isRate(metric)) {
     document.querySelector<HTMLElement>("#activity")!.hidden = false;
@@ -80,10 +79,6 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     document.querySelector("button")!.onclick = () => {
       socket.send(JSON.stringify({ action, context: uuid, event: "sendToPlugin", payload: { request: "volumes" } }));
     };
-  } else if (metric === "backupage") {
-    document.querySelector<HTMLElement>("#display")!.hidden = true;
-    document.querySelector("#press")!.textContent = "Checks once a minute. Press to refresh the last completed backup.";
-    document.querySelector("#scale")!.textContent = "Limits are in hours. NO ACCESS means macOS restricted access to backup history.";
   } else if (metric === "topcpu") {
     document.querySelector<HTMLElement>("#display")!.hidden = true;
     document.querySelector("#press")!.textContent = "Press to refresh the app using the most CPU.";
