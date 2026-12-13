@@ -105,7 +105,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     topcpu: [{}, /^TOPCPU(?:(?:\d+|&lt;1)%.+|IDLE)$/],
     gpu: [{}, /^GPU(?:\d+%|N\/A)$/],
     ane: [{ view: "column" }, /^ANE(?:[\d.]+m?W|N\/A)$/],
-    memory: [{}, /^RAM\d+%$/],
+    memory: [{ theme: "light" }, /^RAM\d+%$/],
     swap: [{}, /^SWAP(?:[\d.]+(?:[KMGT]i)?B|N\/A)$/],
     pressure: [{}, /^MEMORYPRESSURE(?:NORMAL|WARNING|CRITICAL)$|^MEMORYN\/A$/],
     thermal: [{}, /^THERMALPRESSURE(?:NOMINAL|FAIR|SERIOUS|CRITICAL)$/],
@@ -128,6 +128,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     if (svg.includes(">--<") && !(message.context === "heatmap" && svg.includes("fill-opacity="))) continue;
     assert.match(svg.replace(/<[^>]+>|\s/g, ""), keys[message.context][1]);
     if (message.context === "network") assert.match(svg, /stroke="#39baff"/);
+    if (message.context === "memory") assert.match(svg, /height="144" fill="#f6f9ff"/);
     if (message.context === "network-up") assert.doesNotMatch(svg, /#39baff/);
     waiting.delete(message.context);
   }

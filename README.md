@@ -89,7 +89,7 @@ side. Each percentage measures busy time within that group.
 
 ![All CPU cores, performance cores, efficiency cores, GPU usage and Neural Engine power in both views](processor-preview.png)
 
-**CPU Heatmap** uses the same samples as CPU Usage. Brighter tiles mean more
+**CPU Heatmap** uses the same samples as CPU Usage. Stronger tile colors mean more
 busy time. **By severity** applies the percentage thresholds to each tile
 independently. **P** and **E** mark performance and efficiency cores where
 macOS identifies them. Other Macs show an ungrouped grid. Press to switch
@@ -191,6 +191,12 @@ starts, stops or reschedules a backup. When no percentage is available, the
 key shows the phase alone instead of guessing from the byte counts.
 
 ## Key colors
+
+Choose **Dark** (the original appearance) or **Light** under **Theme** on any
+key. Light mode darkens bright accents for contrast without changing your
+saved colors. The theme belongs to the destination key when pasting colors.
+
+![Dark and light keys with a peak marker, column, heatmap and pressure indicator](theme-preview.png)
 
 Select a key in Stream Deck and choose **Color**. **Default** keeps the original
 resource color and white value. **Fixed color** lets you pick one color for the

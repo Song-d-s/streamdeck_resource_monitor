@@ -3,6 +3,26 @@ import { chartIntervals } from "./history.ts";
 import { memoryLevels, thermalLevels, type CoreLoad, type Sample, type Status } from "./metrics.ts";
 import { colorSettings, defaultColors, isPressure, isRate, type Metric, type Settings } from "./settings.ts";
 
+const dark = { background: "#0a1322", text: "#f6f9ff", grid: "#26384e", track: "#25354a", marker: "#ffffff" };
+const light = { background: "#f6f9ff", text: "#0a1322", grid: "#c4d2e2", track: "#d6e1ef", marker: "#0a1322" };
+type Theme = typeof dark;
+
+function lightInk(color: string) {
+  // Cap relative luminance for contrast on the light background, without changing the saved swatch.
+  const linear = (offset: number) => {
+    const c = parseInt(color.slice(offset, offset + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const r = linear(1), g = linear(3), b = linear(5);
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  if (luminance <= 0.16) return color;
+  return "#" + [r, g, b].map(channel => {
+    const c = channel * 0.16 / luminance;
+    const srgb = c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055;
+    return Math.round(srgb * 255).toString(16).padStart(2, "0");
+  }).join("");
+}
+
 const paths = {
   category: "M2 14h5l3-10 4 16 3-10h5",
   cpu: "M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3",
@@ -79,9 +99,9 @@ function formatValue(metric: Metric, value: number | undefined, settings: Settin
   return [String(Math.round(value)), "%"];
 }
 
-function chart(values: (number | undefined)[], scale: number, color: string, style: Settings["graphStyle"], marker = "#ffffff"): string {
+function chart(values: (number | undefined)[], scale: number, color: string, style: Settings["graphStyle"], theme: Theme, marker: string): string {
   const grid = `<path d="M10 82H134V134H10Z M10 95H134M10 108H134M10 121H134 M41 82V134M72 82V134M103 82V134"
-    fill="none" stroke="#26384e" stroke-width="1.6"/>`;
+    fill="none" stroke="${theme.grid}" stroke-width="1.6"/>`;
   if (!values.length) return grid;
 
   const y = (value: number) => (134 - 52 * value / scale).toFixed(1);
@@ -110,20 +130,20 @@ function chart(values: (number | undefined)[], scale: number, color: string, sty
     <circle cx="134" cy="${y(latest)}" r="4" fill="${marker}"/>`;
 }
 
-function peakMarker(fraction: number, column: boolean): string {
+function peakMarker(fraction: number, column: boolean, theme: Theme): string {
   const y = (134 - (column ? 92 : 52) * fraction).toFixed(1);
   const line = column ? `M101 ${y}H137` : `M10 ${y}H134`;
   return `<g stroke-width="2.5" ${column ? "" : 'stroke-dasharray="6 4"'}>
-    <path d="${line}" stroke="#0a1322" stroke-width="4.5"/>
-    <path d="${line}" stroke="#ffffff"/>
+    <path d="${line}" stroke="${theme.background}" stroke-width="4.5"/>
+    <path d="${line}" stroke="${theme.marker}"/>
   </g>`;
 }
 
-function column(fraction: number, color: string): string {
+function column(fraction: number, color: string, theme: Theme): string {
   const height = 92 * fraction;
-  return `<rect x="105" y="42" width="28" height="92" fill="#25354a"/>
+  return `<rect x="105" y="42" width="28" height="92" fill="${theme.track}"/>
     <rect x="105" y="${(134 - height).toFixed(1)}" width="28" height="${height.toFixed(1)}" fill="${color}"/>
-    <path d="M105 65h28M105 88h28M105 111h28" stroke="#0a1322" stroke-opacity="0.45" stroke-width="2"/>`;
+    <path d="M105 65h28M105 88h28M105 111h28" stroke="${theme.background}" stroke-opacity="0.45" stroke-width="2"/>`;
 }
 
 function chartValue(number: string, unit: string, color: string): string {
@@ -137,7 +157,7 @@ function chartValue(number: string, unit: string, color: string): string {
 
 type Palette = ReturnType<typeof colorSettings>;
 
-function heatmap(cores: CoreLoad[], showIds: boolean, palette: Palette, alerts: Alerts): string {
+function heatmap(cores: CoreLoad[], showIds: boolean, palette: Palette, alerts: Alerts, theme: Theme): string {
   const columns = Math.ceil(Math.sqrt(cores.length));
   const groups = (["performance", "efficiency", undefined] as const).map(type => {
     const members = cores.filter(core => core.group === type);
@@ -159,16 +179,17 @@ function heatmap(cores: CoreLoad[], showIds: boolean, palette: Palette, alerts: 
       const top = y + Math.floor(index / count) * height;
       const reading = typeof usage === "number" ? usage : undefined;
       if (reading === undefined) alerts.reset(id);
-      const color = reading === undefined ? "#25354a" : palette.colorMode === "fixed"
+      const color = reading === undefined ? theme.track : palette.colorMode === "fixed"
         ? palette.fixedColor : alerts.color(reading, palette, id);
       const opacity = reading === undefined ? 1 : 0.3 + 0.7 * reading / 100;
       const rgb = parseInt(color.slice(1), 16);
       const brightness = 0.299 * (rgb >> 16) + 0.587 * ((rgb >> 8) & 255) + 0.114 * (rgb & 255);
+      const blended = brightness * opacity + (theme === light ? 249 : 0) * (1 - opacity);
       svg += `<rect x="${x}" y="${top}" width="${width - 3}" height="${height - 3}" rx="3" fill="${color}" fill-opacity="${opacity.toFixed(2)}"/>`;
       if (size >= 7) {
         const text = showIds ? id : reading === undefined ? "--" : Math.round(reading);
         svg += `<text x="${x + (width - 3) / 2}" y="${top + (height - 3) / 2 + size * 0.35}" font-size="${size}"
-          fill="${brightness * opacity > 125 ? "#0a1322" : "#ffffff"}">${text}</text>`;
+          fill="${blended > 125 ? dark.background : dark.marker}">${text}</text>`;
       }
     }
     y += rows * height;
@@ -197,17 +218,17 @@ function appName(name: string, color: string) {
   }).join("");
 }
 
-function pressureStatus(levels: readonly string[], status: Status | undefined, color: string): string {
+function pressureStatus(levels: readonly string[], status: Status | undefined, color: string, theme: Theme): string {
   const level = levels.findIndex(name => name === status);
   const label = level < 0 ? "--" : status!.toUpperCase();
   const step = 128 / levels.length;
   const bars = levels.map((_, i) => `<rect x="${10 + i * step}" y="111" width="${step - 4}" height="16"
-    rx="4" fill="${i <= level ? color : "#25354a"}"/>`).join("");
+    rx="4" fill="${i <= level ? color : theme.track}"/>`).join("");
   return `<text x="72" y="57" font-size="18">PRESSURE</text>
     <text x="72" y="93" font-size="${Math.min(27, Math.floor(178 / label.length))}">${label}</text>${bars}`;
 }
 
-function backupProgress(value: number | undefined, status: Status | undefined, color: string): string {
+function backupProgress(value: number | undefined, status: Status | undefined, color: string, theme: Theme): string {
   if (status || value === undefined) {
     const phase = status && status !== "waiting" ? status.toUpperCase() : "--";
     const size = Math.min(40, Math.floor(185 / phase.length));
@@ -216,7 +237,7 @@ function backupProgress(value: number | undefined, status: Status | undefined, c
   const percent = value < 100 ? Math.min(99, Math.round(value)) : 100;
   return `${chartValue(String(percent), "%", color)}
     <text x="72" y="101" font-size="21" fill="${color}">COPYING</text>
-    <rect x="10" y="115" width="124" height="16" rx="5" fill="#25354a"/>
+    <rect x="10" y="115" width="124" height="16" rx="5" fill="${theme.track}"/>
     <rect x="10" y="115" width="${(124 * value / 100).toFixed(2)}" height="16" rx="5" fill="${color}"/>`;
 }
 
@@ -244,7 +265,10 @@ export function renderKey(metric: Metric, settings: Settings, values: (number | 
   } else if (palette.colorMode === "severity" && metric !== "heatmap" && value !== undefined && !status) {
     highlight = alerts.color(rate ? value / 1_000_000 : value, palette);
   }
-  const color = highlight ?? defaultColors[metric];
+  const theme = settings.theme === "light" ? light : dark;
+  const accent = highlight ?? defaultColors[metric];
+  const color = theme === light ? lightInk(accent) : accent;
+  const text = highlight ? color : theme.text;
 
   let body: string;
   if (status === "off" || status === "timeout") {
@@ -261,27 +285,27 @@ export function renderKey(metric: Metric, settings: Settings, values: (number | 
       : `<text x="72" y="94" font-size="38">${status === "idle" ? "IDLE" : "--"}</text>`;
   } else if (metric === "heatmap") {
     body = typeof latest === "object" && "cores" in latest
-      ? heatmap(latest.cores, settings.tileLabel === "id", palette, alerts)
+      ? heatmap(latest.cores, settings.tileLabel === "id", palette, alerts, theme)
       : `<text x="72" y="94" font-size="40">--</text>`;
   } else if (isPressure(metric)) {
-    body = pressureStatus(metric === "thermal" ? thermalLevels : memoryLevels, status, color);
+    body = pressureStatus(metric === "thermal" ? thermalLevels : memoryLevels, status, color, theme);
   } else if (metric === "timemachine") {
-    body = backupProgress(value, status, color);
+    body = backupProgress(value, status, color, theme);
   } else if (settings.view === "column") {
     const size = scaled || number.length >= 3 ? 34 : 43;
-    body = `${column((value ?? 0) / scale, color)}
+    body = `${column((value ?? 0) / scale, color, theme)}
       <text x="52" y="${scaled ? 87 : 103}" font-size="${size}">${number}${scaled ? "" : unit}</text>
       ${scaled ? `<text x="52" y="115" font-size="23" fill="${color}">${unit}</text>` : ""}`;
-    if (settings.peakHold && peak > 0) body += peakMarker(peak / scale, true);
+    if (settings.peakHold && peak > 0) body += peakMarker(peak / scale, true, theme);
   } else {
-    body = chart(values, scale, color, settings.graphStyle, highlight) + chartValue(number, unit, color);
-    if (settings.peakHold && peak > 0) body += peakMarker(peak / scale, false);
+    body = chart(values, scale, color, settings.graphStyle, theme, highlight ? color : theme.marker) + chartValue(number, unit, color);
+    if (settings.peakHold && peak > 0) body += peakMarker(peak / scale, false, theme);
   }
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
-    <rect width="144" height="144" fill="#0a1322"/>
+    <rect width="144" height="144" fill="${theme.background}"/>
     <g transform="translate(10 7)">${glyph(metric, color)}</g>
-    <g font-family="Helvetica" font-weight="bold" fill="${highlight ?? "#f6f9ff"}">
+    <g font-family="Helvetica" font-weight="bold" fill="${text}">
       <text x="41" y="28" font-size="${textSize(label, 96, 24)}" fill="${color}">${escaped}</text>
       <g text-anchor="middle">${body}</g>
     </g>
