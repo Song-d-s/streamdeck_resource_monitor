@@ -2,7 +2,7 @@ import type { Status } from "./metrics.ts";
 
 export const metrics = [
   "cpu", "heatmap", "topcpu", "gpu", "ane", "memory", "swap", "pressure", "thermal", "fan",
-  "disk", "network", "internet", "volume", "timemachine",
+  "disk", "network", "internet", "volume", "uptime", "timemachine",
 ] as const;
 export type Metric = (typeof metrics)[number];
 export type SourceMetric = Exclude<Metric, "heatmap">;
@@ -53,6 +53,7 @@ export const defaultColors: Record<Metric, string> = {
   network: "#59e6a6",
   internet: "#5bc8ff",
   volume: "#ff8ea8",
+  uptime: "#8acbff",
   timemachine: "#75bcff",
 };
 
@@ -69,7 +70,7 @@ export function isStatusKey(metric: Metric): boolean {
 }
 
 export function refreshOnPress(metric: Metric): boolean {
-  return isStatusKey(metric) || metric === "topcpu";
+  return isStatusKey(metric) || metric === "topcpu" || metric === "uptime";
 }
 
 function limits(metric: Metric, settings: Settings) {

@@ -37,6 +37,7 @@ The installer includes the license and third-party notices.
 | Network Activity | Wi-Fi and Ethernet throughput | Download + upload, download, or upload |
 | Internet Quality | Round-trip latency, jitter or packet loss | Choose a ping target and measurement |
 | Volume Usage | Percentage of capacity used | Startup disk or a mounted volume |
+| System Uptime | Whole days and hours since the Mac last restarted | Press to refresh |
 | Time Machine | Current backup phase and percentage complete | Colors by status, press to refresh |
 
 **Hold for 0.7 seconds** to open **Activity Monitor**. Some keys open
@@ -223,6 +224,7 @@ and packages the plugin, then runs the tests against that build.
 ## How readings work
 
 Visible keys share one sampling timer. Resource meters update once per second.
+System Uptime reads the Mac's uptime once a minute, not the age of the plugin.
 Keys monitoring the same resource share their data, including separate upload
 and download keys. Sampling stops when the last key disappears. All readings
 stay on the Mac.

@@ -115,6 +115,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     internet: [{}, /^PINGOFF$/],
     volume: [{}, /^STARTUP\d+%$/],
     "volume-missing": [{ volume: "/Volumes/NoSuchTestMount" }, /OFFLINE$/],
+    uptime: [{}, /^UPTIME\d+d\d+hSINCEBOOT$/],
     timemachine: [{}, /^BACKUP(IDLE|PREPARING|(?:\d+%)?COPYING|FINISHING|STOPPING)$/],
   };
   assert.deepEqual(new Set(manifest.Actions.map(action => action.UUID)), new Set(Object.keys(keys).map(actionId)));

@@ -47,7 +47,9 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     }
   }
   if (isPressure(metric) || metric === "heatmap") colorMode.remove(0);
-  colorMode.add(isStatusKey(metric) ? new Option("By status", "status") : new Option("By severity", "severity"));
+  if (metric !== "uptime") {
+    colorMode.add(isStatusKey(metric) ? new Option("By status", "status") : new Option("By severity", "severity"));
+  }
   if (isRate(metric)) {
     document.querySelector<HTMLElement>("#activity")!.hidden = false;
     const disk = metric === "disk";
@@ -79,6 +81,10 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     document.querySelector("button")!.onclick = () => {
       socket.send(JSON.stringify({ action, context: uuid, event: "sendToPlugin", payload: { request: "volumes" } }));
     };
+  } else if (metric === "uptime") {
+    document.querySelector<HTMLElement>("#display")!.hidden = true;
+    document.querySelector("#press")!.textContent = "Press to refresh days and hours since your Mac last restarted.";
+    document.querySelector<HTMLElement>("#scale")!.hidden = true;
   } else if (metric === "topcpu") {
     document.querySelector<HTMLElement>("#display")!.hidden = true;
     document.querySelector("#press")!.textContent = "Press to refresh the app using the most CPU.";

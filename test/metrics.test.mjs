@@ -172,6 +172,14 @@ test("a missing volume never falls back to the filesystem containing its mount p
   assert.match(svg, /OFFLINE/);
 });
 
+test("uptime counts whole days and remaining hours, including the day boundary", () => {
+  const label = seconds => renderKey("uptime", {}, [seconds]).replace(/<[^>]+>|\s/g, "");
+  assert.equal(label(0), "UPTIME0d0hSINCEBOOT");
+  assert.equal(label(86399), "UPTIME0d23hSINCEBOOT");
+  assert.equal(label(86400), "UPTIME1d0hSINCEBOOT");
+  assert.equal(label(3 * 86400 + 5 * 3600 + 59 * 60), "UPTIME3d5hSINCEBOOT");
+});
+
 test("Time Machine shows phase changes instead of stale percentages", () => {
   const session = { Running: true, Progress: { Percent: 0.5 } };
   for (const [state, phase] of [

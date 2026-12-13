@@ -19,6 +19,7 @@ const paths = {
   network: "M7 20V4M2 9l5-5 5 5M17 4v16m-5-5 5 5 5-5",
   internet: "M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2q-8 10 0 20 8-10 0-20",
   volume: "M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0",
+  uptime: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v5l4 2",
   timemachine: "M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2",
 };
 
@@ -42,6 +43,7 @@ function caption(metric: Metric, { cores = "all", tileLabel, direction = "total"
     case "pressure": return "MEMORY";
     case "thermal": return "THERMAL";
     case "fan": return fan ? `FAN ${fan}` : "FAN";
+    case "uptime": return "UPTIME";
     case "timemachine": return "BACKUP";
     case "disk": return { total: "DISK", input: "READ", output: "WRITE" }[direction];
     case "network": return { total: "NET", input: "DOWN", output: "UP" }[direction];
@@ -223,6 +225,10 @@ export function renderKey(metric: Metric, settings: Settings, values: (number | 
     body = `<text x="72" y="94" font-size="22">${status === "off" ? "OFF" : "NO REPLY"}</text>`;
   } else if (status === "offline" || status === "error" || status === "unavailable") {
     body = `<text x="72" y="94" font-size="25">${status === "unavailable" ? "N/A" : status.toUpperCase()}</text>`;
+  } else if (metric === "uptime") {
+    const text = value === undefined ? "--" : `${Math.floor(value / 86400)}d ${Math.floor(value / 3600) % 24}h`;
+    body = `<text x="72" y="86" font-size="${textSize(text, 132, 42)}">${text}</text>
+      <text x="72" y="119" font-size="17" fill="${color}">SINCE BOOT</text>`;
   } else if (metric === "topcpu") {
     body = typeof latest === "object" && "app" in latest
       ? chartValue(latest.percent < 1 ? "&lt;1" : number, "%", color) + appName(latest.app, color)
