@@ -7,12 +7,14 @@ type Crossing = { at: number; warning: number; critical: number | undefined };
 export class Alerts {
   private readonly crossings = new Map<number, Crossing>();
   private at = 0;
+  private maxGap = 3000;
   private app: string | undefined;
 
-  sample(at: number, app?: string) {
+  sample(at: number, app?: string, intervalMs = 1000) {
     if (app !== this.app) this.crossings.clear();
     this.app = app;
     this.at = at;
+    this.maxGap = Math.max(3000, intervalMs * 2);
   }
 
   reset(id?: number) {
@@ -28,7 +30,7 @@ export class Alerts {
     }
     const previous = this.crossings.get(id);
     // A sampling gap isn't evidence of continuous load.
-    const prior = previous && this.at - previous.at <= 3000 ? previous : undefined;
+    const prior = previous && this.at - previous.at <= this.maxGap ? previous : undefined;
     const warning = prior?.warning ?? this.at;
     const critical = reading > criticalThreshold ? prior?.critical ?? this.at : undefined;
     this.crossings.set(id, { at: this.at, warning, critical });

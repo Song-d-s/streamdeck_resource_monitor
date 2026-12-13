@@ -1,8 +1,10 @@
 import type { Sample, Status } from "./metrics.ts";
+import { refreshSeconds } from "./refresh.ts";
 import { historyMinutes, type Settings } from "./settings.ts";
 
 export const chartIntervals = 60;
 const maxSeconds = 60 * Math.max(...historyMinutes);
+const maxSamples = maxSeconds / Math.min(...refreshSeconds);
 
 function compact(sample: Sample) {
   if (typeof sample === "number") return sample;
@@ -18,7 +20,7 @@ export type HistoryEntry = { at: number; point: ReturnType<typeof compact> };
 
 export function record(history: HistoryEntry[], sample: Sample, at: number) {
   history.push({ at, point: compact(sample) });
-  while (history.length > maxSeconds || history[0]!.at <= at - maxSeconds * 1000) history.shift();
+  while (history.length > maxSamples || history[0]!.at <= at - maxSeconds * 1000) history.shift();
 }
 
 function reading({ point }: HistoryEntry, settings: Settings) {

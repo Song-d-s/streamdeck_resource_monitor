@@ -111,7 +111,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     fan: [{}, /^FAN(?:\d+RPM|N\/A)$/],
     disk: [{}, /^DISK[\d.]+[kMGT]?B\/s$/],
     network: [{ direction: "input", historyMinutes: 15, colorMode: "fixed", fixedColor: "#39baff" }, /^DOWN[\d.]+[kMGT]?B\/s$/],
-    "network-up": [{ direction: "output", view: "column" }, /^UP[\d.]+[kMGT]?B\/s$/],
+    "network-up": [{ direction: "output", view: "column", refreshSeconds: 0.5 }, /^UP[\d.]+[kMGT]?B\/s$/],
     internet: [{}, /^PINGOFF$/],
     volume: [{}, /^STARTUP\d+%$/],
     "volume-missing": [{ volume: "/Volumes/NoSuchTestMount" }, /OFFLINE$/],
