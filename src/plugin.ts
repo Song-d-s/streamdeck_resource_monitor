@@ -13,7 +13,9 @@ import { historyWindow, record, type HistoryEntry } from "./history.ts";
 import { renderKey } from "./key.ts";
 import { makeReader, type MacCounters, type Reader, type Sample, type Status } from "./metrics.ts";
 import { defaultRefresh, refreshOptions, refreshPlan } from "./refresh.ts";
-import { metrics, refreshOnPress, type Metric, type Settings, type SourceMetric } from "./settings.ts";
+import {
+  colorSettings, metrics, pasteColors, refreshOnPress, type ColorPreset, type Metric, type Settings, type SourceMetric,
+} from "./settings.ts";
 import { beginPress } from "./shortcuts.ts";
 
 const mac: MacCounters = require("./macos.node");
@@ -43,6 +45,7 @@ type Display = {
 
 const visible = new Map<string, Display>();
 let timer: NodeJS.Timeout | undefined;
+let copiedColors: ColorPreset | undefined;
 
 function draw(display: Display) {
   const { action, source, settings } = display;
@@ -202,8 +205,20 @@ streamDeck.ui.onDidAppear(({ action }) => {
     return streamDeck.ui.sendToPropertyInspector({ error: "Fan readings unavailable. Reselect the key to retry." });
   }
 });
-streamDeck.ui.onSendToPlugin<{ request: string }>(({ payload }) => {
+streamDeck.ui.onSendToPlugin<{ request: string }>(({ action, payload }) => {
   if (payload.request === "volumes") return sendVolumes();
+  if (payload.request !== "copyColors" && payload.request !== "pasteColors") return;
+  const display = visible.get(action.id);
+  if (!display) return streamDeck.ui.sendToPropertyInspector({ error: "Reselect the key to try again." });
+  const { metric, settings } = display;
+  if (payload.request === "copyColors") {
+    const palette = colorSettings(metric, settings);
+    if (palette.error) return streamDeck.ui.sendToPropertyInspector({ error: palette.error });
+    copiedColors = { metric, palette };
+    return streamDeck.ui.sendToPropertyInspector({ colorNotice: "Color settings copied." });
+  }
+  if (!copiedColors) return streamDeck.ui.sendToPropertyInspector({ error: "Copy color settings from a key first." });
+  return streamDeck.ui.sendToPropertyInspector(pasteColors(metric, settings, copiedColors));
 });
 streamDeck.system.onSystemDidWakeUp(() => {
   const keys = [...visible.values()];

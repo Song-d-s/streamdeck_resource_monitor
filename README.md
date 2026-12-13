@@ -186,6 +186,13 @@ icon, label, value and graph. On resource meters, **By severity** changes all
 four together using the latest reading, even when an older peak is still
 visible in the time chart.
 
+To reuse a key's active color settings, click **Copy**, select another key
+and click **Paste**. Severity colors and the alert delay transfer together.
+Thresholds transfer only when units match; otherwise the destination keeps
+its limits. Status colors require the same action type. Default mode uses
+the destination's resource color. Other settings stay unchanged. The plugin
+keeps the copy until it restarts without touching the Mac clipboard.
+
 **Alert delay** defaults to **Immediate**. Choose 5, 10, 30 or 60 seconds to
 ignore short spikes. Warning and critical colors each require continuous
 readings above their own limit. Colors recover immediately when the reading
