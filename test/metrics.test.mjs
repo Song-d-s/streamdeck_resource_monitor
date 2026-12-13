@@ -5,7 +5,7 @@ import { Alerts } from "../src/alerts.ts";
 import { historyWindow, record } from "../src/history.ts";
 import { refreshPlan } from "../src/refresh.ts";
 import { colorSettings, pasteColors } from "../src/settings.ts";
-import { formatRate, renderKey } from "../src/key.ts";
+import { formatRate, icon, renderKey } from "../src/key.ts";
 import {
   cpuPercent, cpuTicks, cpuUsage, makeReader, pingTime, qualityReader, rates, timeMachineStatus, topApp,
 } from "../src/metrics.ts";
@@ -274,6 +274,17 @@ test("Time Machine uses the system estimate, not the raw byte ratio or phase wei
   assert.equal(timeMachineStatus(build(session)), "copying");
   assert.doesNotMatch(renderKey("timemachine", {}, [99.9]), /100%/);
   assert.match(renderKey("timemachine", {}, [100]), /100%/);
+});
+
+test("network arrows follow the selected direction in both views without changing disk icons", () => {
+  const path = svg => svg.match(/<path d="([^"]+)"/)[1];
+  for (const view of ["chart", "column"]) {
+    for (const [direction, name] of [["input", "download"], ["output", "upload"], ["total", "network"]]) {
+      assert.equal(path(renderKey("network", { direction, view }, [7100])), path(icon(name, 20)));
+      assert.equal(path(renderKey("disk", { direction, view }, [7100])), path(icon("disk", 20)));
+    }
+  }
+  assert.equal(path(renderKey("network", {}, [])), path(icon("network", 20)));
 });
 
 test("rate labels stay compact across decimal unit boundaries", () => {

@@ -34,7 +34,7 @@ The installer includes the license and third-party notices.
 | Thermal Pressure | System thermal state | Colors by status, press to refresh |
 | Fan Speed | Actual cooling fan speed in RPM | Fastest fan or an individual fan |
 | Disk Activity | Aggregate block storage throughput | Read + write, read, or write |
-| Network Activity | Wi-Fi and Ethernet throughput | Download + upload, download, or upload |
+| Network Activity | Wi-Fi and Ethernet throughput | Download (down arrow), upload (up arrow), or both |
 | Internet Quality | Round-trip latency, jitter or packet loss | Choose a ping target and measurement |
 | Volume Usage | Percentage of capacity used | Startup disk or a mounted volume |
 | System Uptime | Whole days and hours since the Mac last restarted | Press to refresh |

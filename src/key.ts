@@ -37,11 +37,19 @@ const paths = {
   fan: "M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M11 10C6-1 20 1 16 6l-3 4M14 12c13 0 5 11 2 6l-3-4M11 14C4 25 0 12 6 12h4",
   disk: "M2 14l4-10h12l4 10v6H2z M2 14h20M6 17h1m3 0h1",
   network: "M7 20V4M2 9l5-5 5 5M17 4v16m-5-5 5 5 5-5",
+  download: "M12 3v18M5 14l7 7 7-7",
+  upload: "M12 21V3M5 10l7-7 7 7",
   internet: "M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2q-8 10 0 20 8-10 0-20",
   volume: "M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0",
   uptime: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v5l4 2",
   timemachine: "M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2",
 };
+
+const networkHeaders = {
+  total: { label: "NET", icon: "network" },
+  input: { label: "DOWN", icon: "download" },
+  output: { label: "UP", icon: "upload" },
+} as const;
 
 function glyph(name: keyof typeof paths, color: string): string {
   return `<path d="${paths[name]}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
@@ -66,7 +74,7 @@ function caption(metric: Metric, { cores = "all", tileLabel, direction = "total"
     case "uptime": return "UPTIME";
     case "timemachine": return "BACKUP";
     case "disk": return { total: "DISK", input: "READ", output: "WRITE" }[direction];
-    case "network": return { total: "NET", input: "DOWN", output: "UP" }[direction];
+    case "network": return networkHeaders[direction].label;
     case "internet": return { latency: "PING", jitter: "JITTER", loss: "LOSS" }[quality];
     case "volume": {
       if (volume === "/") return "STARTUP";
@@ -243,6 +251,7 @@ function backupProgress(value: number | undefined, status: Status | undefined, c
 
 export function renderKey(metric: Metric, settings: Settings, values: (number | undefined)[], status?: Status, latest?: Sample, alerts = new Alerts()): string {
   const label = caption(metric, settings);
+  const iconName = metric === "network" ? networkHeaders[settings.direction ?? "total"].icon : metric;
   const escaped = escapeText(label);
   const rate = isRate(metric);
   const palette = colorSettings(metric, settings);
@@ -304,7 +313,7 @@ export function renderKey(metric: Metric, settings: Settings, values: (number | 
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
     <rect width="144" height="144" fill="${theme.background}"/>
-    <g transform="translate(10 7)">${glyph(metric, color)}</g>
+    <g transform="translate(10 7)">${glyph(iconName, color)}</g>
     <g font-family="Helvetica" font-weight="bold" fill="${text}">
       <text x="41" y="28" font-size="${textSize(label, 96, 24)}" fill="${color}">${escaped}</text>
       <g text-anchor="middle">${body}</g>
