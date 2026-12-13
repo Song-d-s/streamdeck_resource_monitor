@@ -1,5 +1,6 @@
 import { alertDelays, colorSettings, historyMinutes, isPressure, isRate, isStatusKey, metrics, refreshOnPress, type Settings } from "./settings.ts";
 import { holdMs, shortcut } from "./shortcuts.ts";
+import { defaultRefresh, refreshOptions } from "./refresh.ts";
 
 type ActionInfo = { action: string; payload: { settings: Settings } };
 type Message =
@@ -16,6 +17,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   }
   const socket = new WebSocket(`ws://127.0.0.1:${port}`);
   const controls = document.querySelector("fieldset")!;
+  const refresh = document.querySelector<HTMLSelectElement>("#refreshSeconds")!;
   const history = document.querySelector<HTMLSelectElement>("#historyMinutes")!;
   const cores = document.querySelector<HTMLSelectElement>("#cores")!;
   const tileLabel = document.querySelector<HTMLSelectElement>("#tileLabel")!;
@@ -37,6 +39,12 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   let fanCount: number | undefined;
 
   document.querySelector("#hold")!.textContent = `Hold for ${holdMs / 1000} s to open ${shortcut(metric).label}.`;
+  const intervals = refreshOptions(metric);
+  const defaultInterval = defaultRefresh(metric);
+  for (const seconds of intervals) {
+    const label = seconds === 1 ? "1 second" : `${seconds} seconds`;
+    refresh.add(new Option(seconds === defaultInterval ? `${label} (default)` : label, String(seconds)));
+  }
   for (const seconds of alertDelays) {
     delay.add(new Option(seconds ? `${seconds} seconds` : "Immediate", String(seconds)));
   }
@@ -66,7 +74,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     document.querySelector("#scale")!.textContent = "Read-only speed. Scale follows the selected history (minimum 5,000 RPM).";
   } else if (metric === "internet") {
     document.querySelector<HTMLElement>("#internet")!.hidden = false;
-    document.querySelector("#scale")!.textContent = "Selecting a target sends one ping per second while visible. Jitter and loss use the last 60 attempts.";
+    document.querySelector("#scale")!.textContent = "Selecting a target sends at most one ping per second while visible. Jitter and loss use the last 60 attempts.";
   }
   if (metric === "cpu") {
     document.querySelector<HTMLElement>("#processor")!.hidden = false;
@@ -141,6 +149,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
       radio.checked = radio.value === (settings.view ?? "chart");
     }
     history.value = String(settings.historyMinutes ?? 1);
+    refresh.value = String(settings.refreshSeconds ?? defaultInterval);
     cores.value = settings.cores ?? "all";
     tileLabel.value = settings.tileLabel ?? "usage";
     direction.value = settings.direction ?? "total";
@@ -191,6 +200,14 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   controls.onchange = ({ target }) => {
     if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement) {
       const next = { ...settings, [target.name]: target.value };
+      if (target === refresh) {
+        const seconds = intervals.find(value => value === Number(refresh.value));
+        if (!seconds) {
+          error.textContent = "Choose a valid refresh interval.";
+          return;
+        }
+        next.refreshSeconds = seconds;
+      }
       if (target === fan) next.fan = Number(fan.value);
       if (target === delay) {
         const seconds = alertDelays.find(value => value === Number(delay.value));

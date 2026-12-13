@@ -3,6 +3,7 @@ import test from "node:test";
 import { build } from "plist";
 import { Alerts } from "../src/alerts.ts";
 import { historyWindow, record } from "../src/history.ts";
+import { refreshPlan } from "../src/refresh.ts";
 import { formatRate, renderKey } from "../src/key.ts";
 import {
   cpuPercent, cpuTicks, cpuUsage, makeReader, pingTime, qualityReader, rates, timeMachineStatus, topApp,
@@ -97,6 +98,32 @@ test("top CPU key escapes application labels and shows small nonzero shares", ()
   assert.match(svg, />A&amp;B&lt;tool&gt;</);
   const long = renderKey("topcpu", {}, [18], undefined, { app: "AnExtremelyLongApplicationName", percent: 18 });
   assert.match(long, /\.\.\.<\/text>/);
+});
+
+test("the fastest visible key sets each shared counter's polling deadline", () => {
+  const cpu = { lastPoll: 1000 };
+  const disk = { lastPoll: 0 };
+  const slow = { source: cpu, intervalMs: 5000 };
+  const fast = { source: cpu, intervalMs: 500 };
+  const other = { source: disk, intervalMs: 2000 };
+  assert.deepEqual(refreshPlan([slow, fast, other], 1499), { due: [], next: 1500 });
+  assert.deepEqual(refreshPlan([slow, fast, other], 1500), { due: [cpu], next: 2000 });
+  cpu.lastPoll = 1500;
+  assert.deepEqual(refreshPlan([slow, other], 2000), { due: [disk], next: 4000 });
+  assert.deepEqual(refreshPlan([slow], 2000), { due: [], next: 6500 });
+  assert.deepEqual(refreshPlan([], 2000), { due: [], next: Infinity });
+});
+
+test("half-second readings still cover an hour and slow readings can sustain alerts", () => {
+  const history = [];
+  for (let i = 0; i <= 7200; i++) record(history, i === 1 ? 90 : 10, i * 500);
+  assert.equal(historyWindow(history, { historyMinutes: 60 }).values[0], 90);
+  const alerts = new Alerts();
+  const settings = { colorMode: "severity", alertSeconds: 10 };
+  alerts.sample(0, undefined, 10000);
+  renderKey("cpu", settings, [98], undefined, undefined, alerts);
+  alerts.sample(10000, undefined, 10000);
+  assert.equal(valueColor(renderKey("cpu", settings, [98], undefined, undefined, alerts)), "#ff5555");
 });
 
 test("independent history windows expire peaks by elapsed time without replacing the live value", () => {

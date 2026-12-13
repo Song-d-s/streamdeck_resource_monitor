@@ -12,6 +12,7 @@ import { Alerts } from "./alerts.ts";
 import { historyWindow, record, type HistoryEntry } from "./history.ts";
 import { renderKey } from "./key.ts";
 import { makeReader, type MacCounters, type Reader, type Sample, type Status } from "./metrics.ts";
+import { defaultRefresh, refreshOptions, refreshPlan } from "./refresh.ts";
 import { metrics, refreshOnPress, type Metric, type Settings, type SourceMetric } from "./settings.ts";
 import { beginPress } from "./shortcuts.ts";
 
@@ -25,7 +26,7 @@ type Source = {
   latest?: Sample;
   status: Status | undefined;
   pending: boolean;
-  nextPoll?: number;
+  lastPoll: number;
 };
 
 type Display = {
@@ -34,6 +35,8 @@ type Display = {
   settings: Settings;
   source: Source;
   alerts: Alerts;
+  intervalMs: number;
+  nextDraw: number;
   image?: string;
   endPress?: ReturnType<typeof beginPress>;
 };
@@ -47,7 +50,7 @@ function draw(display: Display) {
   const latest = source.latest;
   const entry = source.history.at(-1);
   if (source.status || status || !entry) display.alerts.reset();
-  else display.alerts.sample(entry.at, typeof latest === "object" && "app" in latest ? latest.app : undefined);
+  else display.alerts.sample(entry.at, typeof latest === "object" && "app" in latest ? latest.app : undefined, display.intervalMs);
   const svg = renderKey(display.metric, settings, values, source.status ?? status, latest, display.alerts);
   if (svg === display.image) return;
   display.image = svg;
@@ -57,11 +60,10 @@ function draw(display: Display) {
   });
 }
 
-async function sample(source: Source) {
+async function sample(source: Source, at: number, force = false) {
+  source.lastPoll = at;
   if (source.pending) return;
   source.pending = true;
-  if (source.metric === "timemachine") source.nextPoll = performance.now() + 5000;
-  if (source.metric === "uptime") source.nextPoll = performance.now() + 60000;
   let value: Sample | Status;
   try {
     source.read ??= makeReader(mac, source.metric, source.target);
@@ -84,7 +86,21 @@ async function sample(source: Source) {
     record(source.history, value, performance.now());
   }
   for (const display of visible.values()) {
-    if (display.source === source) draw(display);
+    if (display.source !== source || (!force && at < display.nextDraw)) continue;
+    display.nextDraw = value === "waiting" ? 0 : at + display.intervalMs;
+    draw(display);
+  }
+}
+
+function schedule() {
+  clearTimeout(timer);
+  const now = performance.now();
+  const { due, next } = refreshPlan(visible.values(), now);
+  for (const source of due) void sample(source, now);
+  if (Number.isFinite(next)) {
+    timer = setTimeout(schedule, Math.max(1, Math.ceil(next - performance.now()))).unref();
+  } else {
+    timer = undefined;
   }
 }
 
@@ -94,18 +110,19 @@ function watch(metric: Metric, action: KeyAction<Settings>, settings: Settings) 
   const target = metric === "volume" ? settings.volume ?? "/" : metric === "internet" ? settings.probe ?? "off" : "";
   const shared = Array.from(visible.values()).find(key => key.source.metric === sourceMetric && key.source.target === target);
   const source: Source = shared?.source ?? {
-    metric: sourceMetric, target, history: [], status: "waiting", pending: false,
+    metric: sourceMetric, target, history: [], status: "waiting", pending: false, lastPoll: -Infinity,
   };
-  const display = { metric, action, settings, source, alerts: new Alerts() };
+  let seconds = settings.refreshSeconds ?? defaultRefresh(metric);
+  if (!refreshOptions(metric).includes(seconds)) {
+    streamDeck.logger.warn(`Invalid refresh interval for ${metric}; using the default`);
+    seconds = defaultRefresh(metric);
+  }
+  const intervalMs = seconds * 1000;
+  const nextDraw = source.status === "waiting" ? 0 : source.lastPoll + intervalMs;
+  const display = { metric, action, settings, source, alerts: new Alerts(), intervalMs, nextDraw };
   visible.set(action.id, display);
   draw(display);
-  if (!shared) void sample(source);
-  timer ??= setInterval(() => {
-    const now = performance.now();
-    for (const active of new Set(Array.from(visible.values(), key => key.source))) {
-      if (active.nextPoll === undefined || now >= active.nextPoll) void sample(active);
-    }
-  }, 1000).unref();
+  schedule();
 }
 
 class ResourceAction extends SingletonAction<Settings> {
@@ -125,10 +142,7 @@ class ResourceAction extends SingletonAction<Settings> {
   override onWillDisappear({ action }: WillDisappearEvent<Settings>) {
     visible.get(action.id)?.endPress?.();
     visible.delete(action.id);
-    if (!visible.size) {
-      clearInterval(timer);
-      timer = undefined;
-    }
+    schedule();
   }
 
   override onDidReceiveSettings({ action, payload }: DidReceiveSettingsEvent<Settings>) {
@@ -155,7 +169,7 @@ class ResourceAction extends SingletonAction<Settings> {
     if (press === "held") return;
     if (refreshOnPress(this.metric)) {
       delete display.image;
-      return sample(display.source);
+      return sample(display.source, performance.now(), true);
     }
     const settings: Settings = { ...display.settings };
     if (this.metric === "heatmap") settings.tileLabel = settings.tileLabel === "id" ? "usage" : "id";

@@ -1,4 +1,5 @@
 import type { Status } from "./metrics.ts";
+import type { refreshSeconds } from "./refresh.ts";
 
 export const metrics = [
   "cpu", "heatmap", "topcpu", "gpu", "ane", "memory", "swap", "pressure", "thermal", "fan",
@@ -11,6 +12,7 @@ export const historyMinutes = [1, 5, 15, 60] as const;
 export const alertDelays = [0, 5, 10, 30, 60] as const;
 export type Settings = {
   view?: "chart" | "column";
+  refreshSeconds?: (typeof refreshSeconds)[number];
   historyMinutes?: (typeof historyMinutes)[number];
   cores?: CoreGroup;
   tileLabel?: "usage" | "id";

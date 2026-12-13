@@ -45,6 +45,13 @@ System Settings instead: **Network Activity** and **Internet Quality** open Netw
 opens Storage, and **Time Machine** opens Time Machine. Holding a key won't
 also switch its view or trigger its tap action. Taps take effect on release.
 
+Choose **Refresh** on each key for a faster response or lower monitoring
+overhead. Most keys support 0.5, 1, 2, 5, 10, 30 or 60 seconds. The default
+is 1 second. Internet Quality starts at 1 second; Time Machine and System
+Uptime start at 5 seconds and default to 5 and 60 seconds respectively.
+Keys sharing a counter sample it at the fastest visible setting. Slower
+keys redraw on the first new sample after their own interval.
+
 Choose **History** on any chart or column key for **1** (default), **5**,
 **15** or **60 minutes**. Keys can share one reading but use different windows.
 The line shows peaks in 60 time intervals plus the latest sample. The number
@@ -137,7 +144,7 @@ above 5,000 RPM. These are display settings, not hardware limits.
 
 **Internet Quality** starts **Off** and sends no traffic until you select
 Cloudflare (`1.1.1.1`) or Google (`8.8.8.8`) as the **Ping target**. Visible
-keys sharing a target send one ICMP echo request per second together. The
+keys sharing a target send at most one ICMP echo request per second together. The
 target can see your public IP address. No resource readings are sent.
 
 Add the action multiple times to compare **Latency** (latest round trip in ms),
@@ -167,7 +174,7 @@ Time Machine keys previously set to **By severity** now use **By status**
 instead. **Default** and **Fixed color** are unchanged.
 
 Visible Time Machine keys share one read-only `tmutil status -X` check about
-every five seconds. **Press the key to refresh immediately.** This never
+every five seconds by default. **Press the key to refresh immediately.** This never
 starts, stops or reschedules a backup. When no percentage is available, the
 key shows the phase alone instead of guessing from the byte counts.
 
@@ -223,8 +230,8 @@ and packages the plugin, then runs the tests against that build.
 
 ## How readings work
 
-Visible keys share one sampling timer. Resource meters update once per second.
-System Uptime reads the Mac's uptime once a minute, not the age of the plugin.
+Visible keys share one timer that wakes when a reading is due.
+System Uptime reads the Mac's uptime, not the age of the plugin.
 Keys monitoring the same resource share their data, including separate upload
 and download keys. Sampling stops when the last key disappears. All readings
 stay on the Mac.
