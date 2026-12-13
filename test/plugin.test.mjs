@@ -87,7 +87,8 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
   const actionId = context => `${manifest.UUID}.${context.split("-")[0]}`;
   function send(event, context, settings = {}) {
     const action = actionId(context);
-    const payload = { controller: "Keypad", settings, coordinates: { column: 0, row: 0 }, isInMultiAction: false };
+    const payload = event === "sendToPlugin" ? settings
+      : { controller: "Keypad", settings, coordinates: { column: 0, row: 0 }, isInMultiAction: false };
     socket.send(JSON.stringify({ event, action, context, device: "deck", payload }));
   }
   function tap(context) {
@@ -157,6 +158,17 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
   assert.match(changed, />NET</);
   assert.match(changed, /<circle/);
   assert.match(changed, /fill="#ff7820"/);
+
+  send("propertyInspectorDidAppear", "network");
+  send("sendToPlugin", "network", { request: "pasteColors" });
+  assert.match((await next("sendToPropertyInspector", "network")).payload.error, /Copy/);
+  send("sendToPlugin", "network", { request: "copyColors" });
+  assert.match((await next("sendToPropertyInspector", "network")).payload.colorNotice, /copied/);
+  send("propertyInspectorDidAppear", "cpu");
+  send("sendToPlugin", "cpu", { request: "pasteColors" });
+  assert.deepEqual((await next("sendToPropertyInspector", "cpu")).payload.colors, {
+    colorMode: "fixed", fixedColor: "#39baff",
+  });
 
   send("propertyInspectorDidAppear", "fan");
   const count = (await next("sendToPropertyInspector", "fan")).payload.fanCount;

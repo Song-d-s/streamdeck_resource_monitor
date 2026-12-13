@@ -147,3 +147,34 @@ export function colorSettings(metric: Metric, settings: Settings) {
     warningThreshold, criticalThreshold, alertSeconds, unit, error,
   };
 }
+
+export type ColorPreset = { metric: Metric; palette: ReturnType<typeof colorSettings> };
+
+export function pasteColors(metric: Metric, settings: Settings, preset: ColorPreset) {
+  const { palette } = preset;
+  if (palette.error) return { error: palette.error };
+  const colors: Settings = { colorMode: palette.colorMode };
+  let colorNotice = "Color settings pasted.";
+  if (palette.colorMode === "fixed") {
+    colors.fixedColor = palette.fixedColor;
+  } else if (palette.statusColors) {
+    if (metric !== preset.metric) return { error: "Status colors require the same type of key." };
+    for (const [phase, color] of Object.entries(palette.statusColors)) {
+      Object.assign(colors, { [`${phase}Color`]: color });
+    }
+  } else if (palette.colorMode === "severity") {
+    if (isStatusKey(metric) || metric === "uptime") return { error: "This key doesn't support severity colors." };
+    colors.normalColor = palette.normalColor;
+    colors.warningColor = palette.warningColor;
+    colors.criticalColor = palette.criticalColor;
+    colors.alertSeconds = palette.alertSeconds;
+    const { unit } = limits(metric, settings);
+    if (palette.unit === unit) {
+      colors.warningThreshold = palette.warningThreshold;
+      colors.criticalThreshold = palette.criticalThreshold;
+    } else {
+      colorNotice = `Colors and delay pasted. Kept this key's limits in ${unit}.`;
+    }
+  }
+  return { colors, colorNotice };
+}

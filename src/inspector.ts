@@ -5,7 +5,8 @@ import { defaultRefresh, refreshOptions } from "./refresh.ts";
 type ActionInfo = { action: string; payload: { settings: Settings } };
 type Message =
   | { event: "didReceiveSettings"; payload: { settings: Settings } }
-  | { event: "sendToPropertyInspector"; payload: { volumes: string[] } | { fanCount: number } | { error: string } };
+  | { event: "sendToPropertyInspector"; payload: { volumes: string[] } | { fanCount: number }
+    | { colorNotice: string; colors?: Settings } | { error: string } };
 
 function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string, _info: string, actionInfo: string) {
   const { action, payload }: ActionInfo = JSON.parse(actionInfo);
@@ -34,6 +35,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   const warning = document.querySelector<HTMLInputElement>("#warningThreshold")!;
   const critical = document.querySelector<HTMLInputElement>("#criticalThreshold")!;
   const colorError = document.querySelector<HTMLElement>("#colorError")!;
+  const colorNotice = document.querySelector<HTMLElement>("#colorNotice")!;
   let settings = payload.settings;
   let mounts = ["/"];
   let fanCount: number | undefined;
@@ -86,7 +88,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     document.querySelector("#scale")!.textContent = "Brighter tiles mean higher usage. P = performance, E = efficiency.";
   } else if (metric === "volume") {
     document.querySelector<HTMLElement>("#storage")!.hidden = false;
-    document.querySelector("button")!.onclick = () => {
+    document.querySelector<HTMLButtonElement>("#storage button")!.onclick = () => {
       socket.send(JSON.stringify({ action, context: uuid, event: "sendToPlugin", payload: { request: "volumes" } }));
     };
   } else if (metric === "uptime") {
@@ -144,6 +146,26 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     colorError.textContent = palette.error;
   };
 
+  const save = (next: Settings) => {
+    const palette = colorSettings(metric, next);
+    if (palette.error) {
+      colorError.textContent = palette.error;
+      return false;
+    }
+    settings = next;
+    updateColors(palette);
+    socket.send(JSON.stringify({ action, context: uuid, event: "setSettings", payload: settings }));
+    return true;
+  };
+
+  for (const request of ["copyColors", "pasteColors"]) {
+    document.getElementById(request)!.onclick = () => {
+      colorNotice.textContent = "";
+      if (request === "copyColors" && colorError.textContent) return;
+      socket.send(JSON.stringify({ action, context: uuid, event: "sendToPlugin", payload: { request } }));
+    };
+  }
+
   function update() {
     for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="view"]')) {
       radio.checked = radio.value === (settings.view ?? "chart");
@@ -192,6 +214,11 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
         return;
       }
       error.textContent = "";
+      if ("colorNotice" in message.payload) {
+        const { colors, colorNotice: notice } = message.payload;
+        if (!colors || save({ ...settings, ...colors })) colorNotice.textContent = notice;
+        return;
+      }
       if ("fanCount" in message.payload) fanCount = message.payload.fanCount;
       else mounts = message.payload.volumes;
     }
@@ -199,6 +226,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   };
   controls.onchange = ({ target }) => {
     if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement) {
+      colorNotice.textContent = "";
       const next = { ...settings, [target.name]: target.value };
       if (target === refresh) {
         const seconds = intervals.find(value => value === Number(refresh.value));
@@ -235,14 +263,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
         next.warningThreshold = warning.valueAsNumber;
         next.criticalThreshold = critical.valueAsNumber;
       }
-      const palette = colorSettings(metric, next);
-      if (palette.error) {
-        colorError.textContent = palette.error;
-        return;
-      }
-      settings = next;
-      updateColors(palette);
-      socket.send(JSON.stringify({ action, context: uuid, event: "setSettings", payload: settings }));
+      save(next);
     }
   };
 }

@@ -4,6 +4,7 @@ import { build } from "plist";
 import { Alerts } from "../src/alerts.ts";
 import { historyWindow, record } from "../src/history.ts";
 import { refreshPlan } from "../src/refresh.ts";
+import { colorSettings, pasteColors } from "../src/settings.ts";
 import { formatRate, renderKey } from "../src/key.ts";
 import {
   cpuPercent, cpuTicks, cpuUsage, makeReader, pingTime, qualityReader, rates, timeMachineStatus, topApp,
@@ -388,6 +389,34 @@ test("a new top app, a sampling gap and missing heatmap data restart only the ap
   frame(8500, "B");
   assert.deepEqual(frame(11000, "B"), [red, red]);
   assert.deepEqual(frame(20000, "B"), [green, green]);
+});
+
+test("copying severity colors transfers only matching limits, never the source key's other options", () => {
+  const palette = colorSettings("disk", {
+    direction: "output", refreshSeconds: 10, colorMode: "severity", alertSeconds: 5,
+    warningThreshold: 2.5, criticalThreshold: 8, criticalColor: "#ff0077",
+  });
+  const source = { metric: "disk", palette };
+  const target = { direction: "input", refreshSeconds: 2, view: "column", warningThreshold: 30 };
+  const same = { ...target, ...pasteColors("network", target, source).colors };
+  assert.equal(same.warningThreshold, 2.5);
+  assert.equal(same.criticalThreshold, 8);
+  assert.equal(same.direction, "input");
+  assert.equal(same.refreshSeconds, 2);
+  assert.equal(same.view, "column");
+  const different = pasteColors("cpu", target, source);
+  assert.match(different.colorNotice, /Kept/);
+  assert.equal(different.colors.alertSeconds, 5);
+  assert.equal(different.colors.criticalColor, "#ff0077");
+  assert.equal("warningThreshold" in different.colors, false);
+  assert.equal("criticalThreshold" in different.colors, false);
+  assert.ok(pasteColors("uptime", {}, source).error);
+});
+
+test("status colors transfer between matching actions but not unrelated status keys", () => {
+  const source = { metric: "thermal", palette: colorSettings("thermal", { fairColor: "#123456" }) };
+  assert.equal(pasteColors("thermal", {}, source).colors.fairColor, "#123456");
+  assert.ok(pasteColors("pressure", {}, source).error);
 });
 
 test("severity follows the latest unrounded percentage, strictly above each limit", () => {
