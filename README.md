@@ -270,6 +270,21 @@ and packages the plugin, then runs the tests against that build. After the
 tests pass, download `com.tedchamb.resource-monitor.streamDeckPlugin` directly
 from **Artifacts** on the run summary. No unzipping is needed.
 
+On pushes to `main`, the workflow also publishes the installer as a GitHub
+release, but only when files that go into it (`src/`, `scripts/build.mjs`, the
+`.sdPlugin` folder, `package.json`, `package-lock.json`, `tsconfig.json` or
+`LICENSE`) changed since the latest `v*` tag. Changes to docs, tests or
+workflows alone don't publish one, and neither does a version-only bump.
+The tag points to the commit that was built, using its `package.json` version,
+so the source archive and installer match the release. After publishing, the
+workflow raises the patch version in `package.json`, `package-lock.json`, and
+the manifest on `main` to prepare for the next release. The workflow needs
+permission to push that commit to `main`.
+
+To choose a new minor or major version, run `npm version <version> --no-git-tag-version`
+and set the manifest's `Version` to the same version with `.0` appended. The
+next release with installer changes will use that version.
+
 ## How readings work
 
 Visible keys share one timer that wakes when a reading is due.
