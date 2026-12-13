@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { statfs } from "node:fs/promises";
-import { cpus, totalmem, type CpuInfo } from "node:os";
+import { cpus, totalmem, uptime, type CpuInfo } from "node:os";
 import { promisify } from "node:util";
 import { parse } from "plist";
 import type { CoreGroup, SourceMetric } from "./settings.ts";
@@ -260,6 +260,8 @@ export function makeReader(mac: MacCounters, metric: SourceMetric, target: strin
       if (target === "cloudflare") return qualityReader(() => ping("1.1.1.1"));
       if (target === "google") return qualityReader(() => ping("8.8.8.8"));
       throw new Error("Unknown Internet Quality target");
+    case "uptime":
+      return uptime;
     case "timemachine":
       return async () => {
         const { stdout } = await execFileAsync("/usr/bin/tmutil", ["status", "-X"], { timeout: 4000 });
