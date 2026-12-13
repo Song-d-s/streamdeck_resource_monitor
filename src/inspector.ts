@@ -22,6 +22,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   const graphStyle = document.querySelector<HTMLSelectElement>("#graphStyle")!;
   const refresh = document.querySelector<HTMLSelectElement>("#refreshSeconds")!;
   const history = document.querySelector<HTMLSelectElement>("#historyMinutes")!;
+  const peakHold = document.querySelector<HTMLInputElement>("#peakHold")!;
   const cores = document.querySelector<HTMLSelectElement>("#cores")!;
   const tileLabel = document.querySelector<HTMLSelectElement>("#tileLabel")!;
   const direction = document.querySelector<HTMLSelectElement>("#direction")!;
@@ -55,6 +56,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   const hasChart = !refreshOnPress(metric) && metric !== "heatmap";
   if (hasChart) {
     document.querySelector<HTMLElement>("#history")!.hidden = false;
+    document.querySelector<HTMLElement>("#peakRow")!.hidden = false;
     for (const minutes of historyMinutes) {
       history.add(new Option(`${minutes} minute${minutes === 1 ? "" : "s"}`, String(minutes)));
     }
@@ -152,6 +154,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   function updateGraph() {
     graph.hidden = !hasChart || settings.view === "column";
     graphStyle.value = settings.graphStyle ?? "area";
+    peakHold.checked = settings.peakHold ?? false;
   }
 
   const save = (next: Settings) => {
@@ -238,6 +241,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement) {
       colorNotice.textContent = "";
       const next = { ...settings, [target.name]: target.value };
+      if (target === peakHold) next.peakHold = peakHold.checked;
       if (target === refresh) {
         const seconds = intervals.find(value => value === Number(refresh.value));
         if (!seconds) {

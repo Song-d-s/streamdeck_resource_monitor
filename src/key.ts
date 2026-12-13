@@ -110,6 +110,15 @@ function chart(values: (number | undefined)[], scale: number, color: string, sty
     <circle cx="134" cy="${y(latest)}" r="4" fill="${marker}"/>`;
 }
 
+function peakMarker(fraction: number, column: boolean): string {
+  const y = (134 - (column ? 92 : 52) * fraction).toFixed(1);
+  const line = column ? `M101 ${y}H137` : `M10 ${y}H134`;
+  return `<g stroke-width="2.5" ${column ? "" : 'stroke-dasharray="6 4"'}>
+    <path d="${line}" stroke="#0a1322" stroke-width="4.5"/>
+    <path d="${line}" stroke="#ffffff"/>
+  </g>`;
+}
+
 function column(fraction: number, color: string): string {
   const height = 92 * fraction;
   return `<rect x="105" y="42" width="28" height="92" fill="#25354a"/>
@@ -219,7 +228,8 @@ export function renderKey(metric: Metric, settings: Settings, values: (number | 
   const scaled = palette.unit !== "%";
   const minimum = rate ? 1000 : metric === "fan" ? 5000
     : palette.unit === "ms" ? (settings.quality === "jitter" ? 20 : 100) : 1;
-  const scale = scaled ? values.reduce<number>((max, value) => Math.max(max, value ?? 0), minimum) : 100;
+  const peak = values.reduce<number>((max, value) => Math.max(max, value ?? 0), 0);
+  const scale = scaled ? Math.max(minimum, peak) : 100;
   const value = values.at(-1);
   const [number, unit] = formatValue(metric, value, settings);
 
@@ -262,8 +272,10 @@ export function renderKey(metric: Metric, settings: Settings, values: (number | 
     body = `${column((value ?? 0) / scale, color)}
       <text x="52" y="${scaled ? 87 : 103}" font-size="${size}">${number}${scaled ? "" : unit}</text>
       ${scaled ? `<text x="52" y="115" font-size="23" fill="${color}">${unit}</text>` : ""}`;
+    if (settings.peakHold && peak > 0) body += peakMarker(peak / scale, true);
   } else {
     body = chart(values, scale, color, settings.graphStyle, highlight) + chartValue(number, unit, color);
+    if (settings.peakHold && peak > 0) body += peakMarker(peak / scale, false);
   }
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">

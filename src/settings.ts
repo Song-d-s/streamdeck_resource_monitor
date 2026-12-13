@@ -13,6 +13,7 @@ export const alertDelays = [0, 5, 10, 30, 60] as const;
 export type Settings = {
   view?: "chart" | "column";
   graphStyle?: "area" | "line" | "bars";
+  peakHold?: boolean;
   refreshSeconds?: (typeof refreshSeconds)[number];
   historyMinutes?: (typeof historyMinutes)[number];
   cores?: CoreGroup;
