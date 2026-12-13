@@ -26,3 +26,9 @@ jobs:
         run: npm run package
       - name: Test the built plugin
         run: node --test test/*.test.mjs
+      - name: Upload the verified installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/com.tedchamb.resource-monitor.streamDeckPlugin
+          archive: false
+          if-no-files-found: error
