@@ -1,5 +1,5 @@
 import { alertDelays, colorSettings, historyMinutes, isPressure, isRate, isStatusKey, metrics, refreshOnPress, type Settings } from "./settings.ts";
-import { holdMs, shortcut } from "./shortcuts.ts";
+import { defaultShortcut, holdMs, shortcut, shortcuts } from "./shortcuts.ts";
 import { defaultRefresh, refreshOptions } from "./refresh.ts";
 
 type ActionInfo = { action: string; payload: { settings: Settings } };
@@ -31,6 +31,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   const fan = document.querySelector<HTMLSelectElement>("#fan")!;
   const volume = document.querySelector<HTMLSelectElement>("#volume")!;
   const theme = document.querySelector<HTMLSelectElement>("#theme")!;
+  const longPress = document.querySelector<HTMLSelectElement>("#longPress")!;
   const colorMode = document.querySelector<HTMLSelectElement>("#colorMode")!;
   const fixedColor = document.querySelector<HTMLInputElement>('input[name="fixedColor"]')!;
   const statusColors = document.querySelector<HTMLElement>("#statusColors")!;
@@ -44,7 +45,9 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   let mounts = ["/"];
   let fanCount: number | undefined;
 
-  document.querySelector("#hold")!.textContent = `Hold for ${holdMs / 1000} s to open ${shortcut(metric).label}.`;
+  longPress.add(new Option(`Default: ${defaultShortcut(metric).label}`, "default"));
+  for (const [id, target] of Object.entries(shortcuts)) longPress.add(new Option(target.label, id));
+  longPress.add(new Option("Do nothing", "none"));
   const intervals = refreshOptions(metric);
   const defaultInterval = defaultRefresh(metric);
   for (const seconds of intervals) {
@@ -152,11 +155,15 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     colorError.textContent = palette.error;
   };
 
-  function updateGraph() {
+  const updateDisplay = () => {
     graph.hidden = !hasChart || settings.view === "column";
     graphStyle.value = settings.graphStyle ?? "area";
     peakHold.checked = settings.peakHold ?? false;
-  }
+    longPress.value = settings.longPress ?? "default";
+    const target = shortcut(metric, settings.longPress);
+    document.querySelector("#hold")!.textContent = target ? `Hold for ${holdMs / 1000} s to open ${target.label}.`
+      : target === null ? "Long press is off. Taps still work." : "Choose a valid long-press action.";
+  };
 
   const save = (next: Settings) => {
     const palette = colorSettings(metric, next);
@@ -165,7 +172,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
       return false;
     }
     settings = next;
-    updateGraph();
+    updateDisplay();
     updateColors(palette);
     socket.send(JSON.stringify({ action, context: uuid, event: "setSettings", payload: settings }));
     return true;
@@ -180,7 +187,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   }
 
   function update() {
-    updateGraph();
+    updateDisplay();
     for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="view"]')) {
       radio.checked = radio.value === (settings.view ?? "chart");
     }

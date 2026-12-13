@@ -1,5 +1,6 @@
 import type { Status } from "./metrics.ts";
 import type { refreshSeconds } from "./refresh.ts";
+import type { LongPress } from "./shortcuts.ts";
 
 export const metrics = [
   "cpu", "heatmap", "topcpu", "gpu", "ane", "memory", "swap", "pressure", "thermal", "fan",
@@ -15,6 +16,7 @@ export type Settings = {
   graphStyle?: "area" | "line" | "bars";
   peakHold?: boolean;
   theme?: "dark" | "light";
+  longPress?: LongPress;
   refreshSeconds?: (typeof refreshSeconds)[number];
   historyMinutes?: (typeof historyMinutes)[number];
   cores?: CoreGroup;

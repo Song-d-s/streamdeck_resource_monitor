@@ -155,13 +155,19 @@ class ResourceAction extends SingletonAction<Settings> {
   override onKeyDown({ action }: KeyDownEvent<Settings>) {
     const display = visible.get(action.id);
     if (!display || display.endPress) return;
-    display.endPress = beginPress(this.metric, ({ label, args }) => {
+    display.endPress = beginPress(this.metric, target => {
+      if (!target) {
+        streamDeck.logger.error("Unknown long-press action. Reselect the shortcut in the key settings.");
+        action.showAlert().catch(cause => streamDeck.logger.error("Could not display shortcut alert", cause));
+        return;
+      }
+      const { label, args } = target;
       execFile("/usr/bin/open", args, { timeout: 5000 }, error => {
         if (!error) return;
         streamDeck.logger.error(`Could not open ${label}`, error);
         action.showAlert().catch(cause => streamDeck.logger.error("Could not display shortcut alert", cause));
       });
-    });
+    }, display.settings.longPress);
   }
 
   override async onKeyUp({ action }: KeyUpEvent<Settings>) {

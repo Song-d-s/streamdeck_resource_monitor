@@ -24,6 +24,25 @@ test("independent taps and holds trigger one action per key at the 700 ms bounda
   assert.equal(opened.length, 1);
 });
 
+test("custom and disabled holds leave short taps intact and never open arbitrary targets", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const opened = [];
+  const open = target => opened.push(target?.label);
+  const custom = beginPress("cpu", open, "storage");
+  const disabled = beginPress("timemachine", open, "none");
+  const tap = beginPress("gpu", open, "none");
+  t.mock.timers.tick(300);
+  assert.equal(tap(), "tap");
+  t.mock.timers.tick(400);
+  assert.equal(custom(), "held");
+  assert.equal(disabled(), "held");
+  assert.deepEqual(opened, ["Storage settings"]);
+  const invalid = beginPress("cpu", open, "constructor");
+  t.mock.timers.tick(700);
+  assert.equal(invalid(), "held");
+  assert.deepEqual(opened, ["Storage settings", undefined]);
+});
+
 test("holding a settings key opens its specific pane, not a backup or disk operation", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   for (const [metric, pane] of [
@@ -111,7 +130,7 @@ test("bundled plugin serves live, independent keys and stops when hidden", async
     thermal: [{}, /^THERMALPRESSURE(?:NOMINAL|FAIR|SERIOUS|CRITICAL)$/],
     fan: [{}, /^FAN(?:\d+RPM|N\/A)$/],
     disk: [{}, /^DISK[\d.]+[kMGT]?B\/s$/],
-    network: [{ direction: "input", historyMinutes: 15, graphStyle: "bars", colorMode: "fixed", fixedColor: "#39baff" }, /^DOWN[\d.]+[kMGT]?B\/s$/],
+    network: [{ direction: "input", historyMinutes: 15, graphStyle: "bars", longPress: "none", colorMode: "fixed", fixedColor: "#39baff" }, /^DOWN[\d.]+[kMGT]?B\/s$/],
     "network-up": [{ direction: "output", view: "column", refreshSeconds: 0.5 }, /^UP[\d.]+[kMGT]?B\/s$/],
     internet: [{}, /^PINGOFF$/],
     volume: [{}, /^STARTUP\d+%$/],
