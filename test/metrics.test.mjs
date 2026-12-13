@@ -423,6 +423,19 @@ test("a new top app, a sampling gap and missing heatmap data restart only the ap
   assert.deepEqual(frame(20000, "B"), [green, green]);
 });
 
+test("light keys darken bright text without overwriting saved swatches or changing dark mode", () => {
+  const fixed = { colorMode: "fixed", fixedColor: "#ffffff" };
+  const original = renderKey("cpu", fixed, [48]);
+  assert.equal(renderKey("cpu", { ...fixed, theme: "dark" }, [48]), original);
+  assert.equal(valueColor(original), "#ffffff");
+  const light = renderKey("cpu", { ...fixed, theme: "light", peakHold: true }, [78, 48]);
+  assert.notEqual(valueColor(light), "#ffffff");
+  assert.match(light, /<rect width="144" height="144" fill="#f6f9ff"/);
+  assert.match(light, />48%</);
+  assert.equal(valueColor(renderKey("cpu", { theme: "light", colorMode: "fixed", fixedColor: "#124788" }, [48])), "#124788");
+  assert.equal(valueColor(renderKey("cpu", fixed, [48])), "#ffffff");
+});
+
 test("copying severity colors transfers only matching limits, never the source key's other options", () => {
   const palette = colorSettings("disk", {
     direction: "output", refreshSeconds: 10, colorMode: "severity", alertSeconds: 5,

@@ -14,6 +14,7 @@ export type Settings = {
   view?: "chart" | "column";
   graphStyle?: "area" | "line" | "bars";
   peakHold?: boolean;
+  theme?: "dark" | "light";
   refreshSeconds?: (typeof refreshSeconds)[number];
   historyMinutes?: (typeof historyMinutes)[number];
   cores?: CoreGroup;

@@ -30,6 +30,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
   const quality = document.querySelector<HTMLSelectElement>("#quality")!;
   const fan = document.querySelector<HTMLSelectElement>("#fan")!;
   const volume = document.querySelector<HTMLSelectElement>("#volume")!;
+  const theme = document.querySelector<HTMLSelectElement>("#theme")!;
   const colorMode = document.querySelector<HTMLSelectElement>("#colorMode")!;
   const fixedColor = document.querySelector<HTMLInputElement>('input[name="fixedColor"]')!;
   const statusColors = document.querySelector<HTMLElement>("#statusColors")!;
@@ -90,7 +91,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     document.querySelector<HTMLElement>("#display")!.hidden = true;
     document.querySelector<HTMLElement>("#tiles")!.hidden = false;
     document.querySelector("#press")!.textContent = "Press to switch between usage and logical CPU IDs.";
-    document.querySelector("#scale")!.textContent = "Brighter tiles mean higher usage. P = performance, E = efficiency.";
+    document.querySelector("#scale")!.textContent = "Stronger color means higher usage. P = performance, E = efficiency.";
   } else if (metric === "volume") {
     document.querySelector<HTMLElement>("#storage")!.hidden = false;
     document.querySelector<HTMLButtonElement>("#storage button")!.onclick = () => {
@@ -190,6 +191,7 @@ function connectElgatoStreamDeckSocket(port: string, uuid: string, event: string
     direction.value = settings.direction ?? "total";
     probe.value = settings.probe ?? "off";
     quality.value = settings.quality ?? "latency";
+    theme.value = settings.theme ?? "dark";
     updateColors();
     if (metric === "fan") {
       const selected = settings.fan ?? 0;
