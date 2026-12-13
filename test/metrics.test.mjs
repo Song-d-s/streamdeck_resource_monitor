@@ -158,6 +158,24 @@ test("chart styles keep the latest reading separate from peaks and survive view 
     renderKey("cpu", { view: "column" }, values));
 });
 
+test("peak hold follows the selected window and scale without changing live readings", () => {
+  const history = [];
+  record(history, 80, 0);
+  record(history, 20, 60000);
+  const held = historyWindow(history, { historyMinutes: 5 }).values;
+  assert.doesNotMatch(renderKey("cpu", {}, held), /stroke-dasharray/);
+  for (const graphStyle of ["area", "line", "bars"]) {
+    const svg = renderKey("cpu", { graphStyle, peakHold: true }, held);
+    assert.match(svg, /M10 92\.4H134/);
+    assert.match(svg, />20%</);
+  }
+  const expired = historyWindow(history, { historyMinutes: 1 }).values;
+  assert.match(renderKey("cpu", { peakHold: true }, expired), /M10 123\.6H134/);
+  const column = renderKey("disk", { view: "column", peakHold: true }, [500, 100]);
+  assert.match(column, /M101 88\.0H137/);
+  assert.doesNotMatch(renderKey("disk", { peakHold: true }, [], "waiting"), /stroke-dasharray/);
+});
+
 test("long histories retain brief spikes, while a gap breaks only the affected reading", () => {
   const history = [];
   for (let i = 0; i <= 3600; i++) {

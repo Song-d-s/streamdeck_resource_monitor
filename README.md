@@ -65,6 +65,11 @@ and back preserves the graph style.
 
 ![CPU usage with the same history as an area, a line and bars](graph-preview.png)
 
+Enable **Peak hold** to mark the highest reading in the selected history
+window. A dashed line on charts or a short line across the column stays at
+that level until a higher sample arrives or the peak leaves the window.
+The live number and severity colors do not change. Peak hold is off by default.
+
 Percentages use a fixed 0-100% scale. Rates use decimal bytes per second
 (`1 MB/s = 1,000,000 B/s`). Both rate views scale to the highest reading in
 the selected window, with a minimum scale of 1 kB/s. A full rate column means a
