@@ -339,9 +339,19 @@ analytics, or system metrics anywhere.
   Deck host app as part of your profile, not in a separate plugin database.
 - **Diagnostic logs**: The plugin logs only warnings and errors via the
   Stream Deck SDK logger (such as an unavailable font, an invalid refresh
-  interval, a failed counter/volume read, or a shortcut launch error). Routine
-  resource readings, running app names, and ping results are not logged. Log
-  files are managed by the Stream Deck host app.
+  interval, a failed counter or volume read, an unexpected network probe
+  error, or a shortcut launch error). Routine resource readings, running app
+  names, and ping results are not logged.
+  - *Plugin diagnostic logs (SDK)*: The `@elgato/streamdeck` SDK manages these
+    logs itself and writes rotating files to the `logs` folder inside the
+    installed plugin directory (`com.tedchamb.resource-monitor.sdPlugin/logs/`,
+    for example
+    `~/Library/Application Support/com.elgato.StreamDeck/Plugins/com.tedchamb.resource-monitor.sdPlugin/logs/`
+    on macOS). They are separate from the Stream Deck application logs.
+  - *Stream Deck application logs*: The Stream Deck app keeps its own logs for
+    the app and host processes (for example under
+    `~/Library/Logs/ElgatoStreamDeck/` on macOS). Clearing these does not remove
+    the plugin's SDK diagnostic logs.
 
 ### Stopping external pings and clearing data
 
@@ -355,12 +365,19 @@ analytics, or system metrics anywhere.
   - *In-memory history and copied colors (plugin)*: Hide or remove all keys
     sharing a resource source to release its in-memory history, or restart the
     Stream Deck app to clear both history and any copied color preset.
-  - *Saved key settings (host control)*: Reset options in the key's settings
-    panel, delete the key from your profile, or uninstall the plugin in Stream
-    Deck.
-  - *Diagnostic logs (host control)*: Remove the plugin's log files from Stream
-    Deck's log directory on macOS (for example under
-    `~/Library/Logs/ElgatoStreamDeck/`).
+  - *Saved key settings (Stream Deck profiles)*: Reset options in the key's
+    settings panel or delete the key from your profile. These settings live in
+    Stream Deck profiles, and exported profiles can include them, so
+    uninstalling the plugin does not clear copies kept in exported profiles.
+    A previously configured **Internet Quality** key can resume probing when
+    it becomes visible again in a profile that still has a ping target.
+  - *Plugin diagnostic logs (SDK)*: Quit Stream Deck, then delete only this
+    plugin's log files in `com.tedchamb.resource-monitor.sdPlugin/logs/` (for
+    example
+    `~/Library/Application Support/com.elgato.StreamDeck/Plugins/com.tedchamb.resource-monitor.sdPlugin/logs/`
+    on macOS, files named `com.tedchamb.resource-monitor.<index>.log`). Leaving
+    the Stream Deck application's own logs in place does not affect this
+    cleanup.
 
 ## Dependency updates
 
